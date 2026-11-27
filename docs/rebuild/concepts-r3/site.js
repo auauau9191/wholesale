@@ -72,12 +72,16 @@ function setQty(qty) {
   ].map(([k, v]) => `<tr><td>${k}</td><td>${aud(v)}</td></tr>`).join("");
   $$("[data-landed]").forEach((el) => (RM ? (el.textContent = aud(L.landed)) : rollTo(el, aud(L.landed))));
   $$(".tabs button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.qty) === qty)));
+  // the thermal strip: the marker cools from the hot end as the run grows
+  const hot = landed(300).landed, cool = landed(3000).landed;
+  $$("[data-heat]").forEach((m) => m.style.setProperty("--x", (4 + 92 * (hot - L.landed) / (hot - cool)).toFixed(1) + "%"));
   if (jug) jug.setRun(qty);
   currentQty = qty;
 }
 let currentQty = 300;
 $$(".tabs button").forEach((b) => b.addEventListener("click", () => setQty(Number(b.dataset.qty))));
 $$("[data-landed]").forEach((el) => !RM && rollTo(el, el.textContent.trim()));
+$$("[data-heat]").forEach((m) => m.style.setProperty("--x", "4%"));
 
 /* ---------- the stage: light changes as the chapter changes ---------- */
 const layers = $$(".stage__layer");
@@ -193,13 +197,23 @@ function makePlate(T) {
   handle.position.set(-0.86, 1.02, 0); handle.rotation.set(0, 0, Math.PI / 2 + 0.05); handle.scale.set(1, 0.72, 1); jugG.add(handle);
   jugG.rotation.y = -0.42; jugG.position.set(-1.15, 0, 1.2);
   scene.add(jugG);
+  const CUT = /cutout/.test(location.search); // used once to render the jug on its own, for pictures
+  const loader = new T.TextureLoader();
+  const tex = (url, rep) => { const t = loader.load(url, () => (wake = true)); t.colorSpace = T.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); } return t; };
+  let wake = false;
+
+  // the felt mat the sample stands on at the hub
+  const mat = new T.Mesh(new T.BoxGeometry(2.5, 0.05, 2.1), new T.MeshStandardMaterial({ map: tex("tex/felt.jpg", 1.5), roughness: 1, metalness: 0 }));
+  mat.position.set(-1.15, 0.025, 1.2); jugG.position.y = 0.05;
+  if (!CUT) scene.add(mat);
+  if (CUT) { jugG.position.set(-0.25, 0.05, 0.6); jugG.rotation.y = -0.2; }
 
   // contact shadows: soft discs drawn once on a canvas
   const sc = document.createElement("canvas"); sc.width = sc.height = 128; const sg = sc.getContext("2d");
   const grd = sg.createRadialGradient(64, 64, 4, 64, 64, 64); grd.addColorStop(0, "rgba(0,0,0,.6)"); grd.addColorStop(1, "rgba(0,0,0,0)"); sg.fillStyle = grd; sg.fillRect(0, 0, 128, 128);
   const shadowTex = new T.CanvasTexture(sc);
   const shadow = new T.Mesh(new T.PlaneGeometry(2.8, 2.8), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); // taste-skill-ignore: 3D contact shadow under the jug
-  shadow.rotation.x = -Math.PI / 2; shadow.position.set(-1.15, 0.002, 1.2); scene.add(shadow);
+  shadow.rotation.x = -Math.PI / 2; shadow.position.set(jugG.position.x, 0.053, jugG.position.z); scene.add(shadow);
 
   // ---- the run: cartons on a pallet behind the jug, one carton per 50 units
   const kc = document.createElement("canvas"); kc.width = kc.height = 256; const kg = kc.getContext("2d");
@@ -212,18 +226,20 @@ function makePlate(T) {
   const side = new T.MeshStandardMaterial({ map: kraft, roughness: 0.92, metalness: 0 });
   const top = new T.MeshStandardMaterial({ map: taped, roughness: 0.85, metalness: 0 });
   const cartonGeo = new T.BoxGeometry(0.66, 0.5, 0.5);
-  const cartonMats = [side, side, top, side, side, side];
+  // the carton's face is printed the way cartons are: one ink, the product in halftone
+  const face = new T.MeshStandardMaterial({ map: tex("tex/carton.png"), roughness: 0.9, metalness: 0 });
+  const cartonMats = [side, side, top, side, face, side];
   const pallet = new T.Mesh(new T.BoxGeometry(2.9, 0.16, 2.1), new T.MeshStandardMaterial({ color: 0x9c7b52, roughness: 0.95 }));
-  pallet.position.set(0.5, 0.08, -1.1); scene.add(pallet);
+  pallet.position.set(0.5, 0.08, -1.1); if (!CUT) scene.add(pallet);
   const pShadow = new T.Mesh(new T.PlaneGeometry(4.6, 3.6), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.8, depthWrite: false }));
-  pShadow.rotation.x = -Math.PI / 2; pShadow.position.set(0.5, 0.001, -1.1); scene.add(pShadow);
+  pShadow.rotation.x = -Math.PI / 2; pShadow.position.set(0.5, 0.001, -1.1); if (!CUT) scene.add(pShadow);
   const SLOTS = [];
   for (let layer = 0; layer < 9; layer++) for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++)
     SLOTS.push(new T.Vector3(-0.55 + col * 0.7, 0.16 + 0.25 + layer * 0.5, -1.85 + row * 0.5));
   const cartons = []; // { mesh, from, to, t, leaving }
   const perUnit = 50;
   function setRun(qty, instant) {
-    const want = Math.min(SLOTS.length, Math.ceil(qty / perUnit));
+    const want = CUT ? 0 : Math.min(SLOTS.length, Math.ceil(qty / perUnit));
     const live = cartons.filter((c) => !c.leaving);
     // stack: new cartons are set down one after another, bottom layer first
     for (let i = live.length; i < want; i++) {
@@ -274,8 +290,8 @@ function makePlate(T) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (t - t0) / 1000); t0 = t;
     const moving = dragging || Math.abs(vel) > 1e-4 || cartons.some((c) => c.t < 1) || Math.abs(camDTo - camD) > 0.01 || (idle && !lite);
-    if (!moving && !dirty) return;
-    dirty = false;
+    if (!moving && !dirty && !wake) return;
+    dirty = false; wake = false;
     if (!dragging) { vel *= 0.94; jugG.rotation.y += vel + (idle && !lite ? dt * 0.2 : 0); }
     for (let i = cartons.length - 1; i >= 0; i--) {
       const c = cartons[i];
@@ -316,7 +332,7 @@ $$("[data-seal]").forEach(async (btn) => {
   btn.addEventListener("click", () => {
     if (btn.dataset.sealed) return;
     btn.dataset.sealed = "1";
-    const done = () => { label.textContent = "Held for you. Sign in to send it."; };
+    const done = () => { label.textContent = "Sample held. Sign in to send it."; };
     if (anim && !RM) { anim.playSegments([0, 53], true); anim.addEventListener("complete", () => { anim.goToAndStop(52, true); done(); }, { once: true }); }
     else { if (anim) anim.goToAndStop(52, true); done(); }
   });
@@ -332,5 +348,5 @@ const vidIO = new IntersectionObserver((ents) => ents.forEach((e) => {
     v.play().then(() => playing.add(v)).catch(() => {});
   } else { v.pause(); playing.delete(v); }
 }), { rootMargin: "0px", threshold: 0.15 });
-$$("video[data-src]").forEach((v) => vidIO.observe(v));
+$$(".film video[data-src], .verb:not([data-scene]) video[data-src]").forEach((v) => vidIO.observe(v));
 document.addEventListener("visibilitychange", () => { if (document.hidden) playing.forEach((v) => v.pause()); else playing.forEach((v) => v.play().catch(() => {})); });

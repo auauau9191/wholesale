@@ -17,7 +17,7 @@
         <a class="link" href="index.html#pricing">Pricing</a>
         <a class="link" href="#signin">Sign in</a>
       </nav>
-      <a class="btn btn--bar" href="index.html#pricing"><span>Join</span></a>
+      <a class="btn btn--bar" href="index.html#pricing"><span>Join for A$60</span></a>
     </header>
 
     <article class="listing" aria-labelledby="h1">
@@ -26,16 +26,20 @@
         <p class="lede" style="--i:1">Stainless steel with etched measures and a tapered spout. From 300 units, made in 36 days, shipped from Guangzhou. Kitchen and cafe, listing CF-CN208-0385, from our demo catalogue.</p>
       </div>
 
-      <figure class="mobile-plate"><div class="plate__square" data-plate><img class="plate__still" src="media/jug-still.jpg" width="1200" height="1200" alt="The stainless milk jug on a grey plate" loading="lazy"></div></figure>
+      <figure class="mobile-plate"><div class="plate__square" data-plate><img class="plate__still" src="media/jug-still.jpg" width="960" height="960" alt="The stainless milk jug on its felt mat" loading="lazy"></div><figcaption class="plate__cap">Drag to turn it. The cartons behind it are the run you are pricing.</figcaption></figure>
 
       <section class="facts" aria-labelledby="pr-h" data-lift>
         <h2 id="pr-h">Landed price</h2>
         <div class="tabs" role="group" aria-label="How many units">
           <button type="button" data-qty="300" aria-pressed="true">300 units</button>
-          <button type="button" data-qty="1000" aria-pressed="false">1,000</button>
-          <button type="button" data-qty="3000" aria-pressed="false">3,000</button>
+          <button type="button" data-qty="1000" aria-pressed="false">1,000 units</button>
+          <button type="button" data-qty="3000" aria-pressed="false">3,000 units</button>
         </div>
         <div class="price"><strong data-landed aria-live="polite">A$6.85</strong><span>a unit, landed</span></div>
+        <div class="heat">
+          <div class="heat__bar" aria-hidden="true"><span class="heat__mark" data-heat></span></div>
+          <p class="heat__key"><span>A$6.85 at 300 units</span><span>A$5.04 at 3,000 units</span></p>
+        </div>
         <table class="lines" aria-label="How the landed price adds up">
           <tbody data-lines>
             <tr><td>Goods, US$3.15 at 1.55</td><td>A$4.88</td></tr>
@@ -63,12 +67,12 @@
         </table>
         <figure class="pic">
           <img src="media/hub-orange-racking-800.jpg" width="800" height="1200" alt="A long aisle of racking with orange beams" loading="lazy">
-          <figcaption>Illustrative photograph of a racking aisle.</figcaption>
+          <figcaption>Illustrative photograph</figcaption>
         </figure>
       </section>
 
       <section class="facts" aria-labelledby="sp-h" data-lift>
-        <h2 id="sp-h">The maker</h2>
+        <div class="item__head"><h2 id="sp-h">The maker</h2><p class="holo" aria-label="Visited 9 April 2026, filmed 12 April 2026"><span>Visited<br>9 Apr 2026</span><span>Filmed<br>12 Apr 2026</span></p></div>
         <table>
           <tbody>
             <tr><th scope="row">Supplier</th><td>CN208, a trading company in Foshan</td></tr>
@@ -80,7 +84,7 @@
         </table>
         <figure class="film">
           <video muted loop playsinline preload="none" poster="media/factory-machine-close.jpg" data-src="media/factory-machine-close.mp4" aria-label="An operator behind a machine on a factory floor"></video>
-          <figcaption>Illustrative footage. The supplier's own visit film goes here.</figcaption>
+          <figcaption>Illustrative footage</figcaption>
         </figure>
       </section>
 
@@ -105,7 +109,7 @@
         </table>
         <figure class="pic">
           <img src="media/hub-team-carrying-800.jpg" width="800" height="534" alt="Two workers carrying cartons down a racking aisle" loading="lazy">
-          <figcaption>Illustrative photograph. Your lot arrives in cartons like these.</figcaption>
+          <figcaption>Illustrative photograph</figcaption>
         </figure>
       </section>
     </article>
@@ -114,10 +118,10 @@
   <aside class="stage" aria-label="The sample">
     <figure class="stage__layer plate on" data-layer="plate">
       <div class="plate__square" data-plate>
-        <img class="plate__still" src="media/jug-still.jpg" width="1200" height="1200" alt="The stainless milk jug on a grey plate">
+        <img class="plate__still" src="media/jug-still.jpg" width="960" height="960" alt="The stainless milk jug on its felt mat">
       </div>
     </figure>
-    <p class="stage__cap">Drag to turn it. The cartons behind it are the run you are pricing.</p>
+    <p class="stage__cap" data-cap>Drag to turn it. The cartons behind it are the run you are pricing.</p>
   </aside>
 </div>
 
@@ -130,8 +134,10 @@
     <a class="link" href="index.html#questions">Questions</a>
   </nav>
   <p class="r">© 2026 Lotwise <a class="link" href="#privacy" style="margin-left:20px">Privacy</a></p>
-  <p class="foot__word" aria-hidden="true">Lotwise</p>
+  <div class="foot__word" aria-hidden="true"><span>Lotwise</span><canvas></canvas></div>
+  <p class="foot__note">The name above is drawn in 3,000 dots, one for each unit in a large run. Move across it.</p>
 </footer>
 
 <script src="vendor/lottie_light.min.js"></script>
 <script src="site.js" type="module"></script>
+<script src="scenes.js" type="module"></script>

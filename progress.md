@@ -38,6 +38,15 @@ Brief: award-level, fast, accessible public site that converts visitors into mem
   - the WebGL fallback and the reduced-motion state were both checked.
 - Awaiting owner approval. Phase 1 is on hold until the new direction is approved.
 
+## 27 Nov 2026: round 4
+- Materials and scenes added; inconsistencies fixed (one name per action, one caption style, matching tab labels, table rules, button heights, phone plate caption).
+- **Checks:**
+  - tasteskill inspect: 0 FAIL on both pages at 1440, 768 and 390;
+  - lint clean (intentional gradients marked);
+  - axe: 0 violations;
+  - no console errors, and no hidden content, with motion on and off.
+- Same artifact URL, republished.
+
 ## Next
 - **Phase 1, home:**
   - rebuild `/` in Docket, with live settings and products;
