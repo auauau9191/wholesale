@@ -28,6 +28,16 @@ Brief: award-level, fast, accessible public site that converts visitors into mem
   - the GitHub Actions workflow `.github/workflows/quality.yml` with `lighthouserc.json`.
   - `/design` passes at 7 widths, with no axe violations, no overflow, and complete at rest.
 
+## 27 Nov 2026: concept round 3
+- The Docket direction was rejected. A new prototype (home and one listing) is published at https://claude.ai/artifact/Vvg3ij389a6uMiziwNzM5S. The source is in `docs/rebuild/concepts-r3`.
+- **Checks:**
+  - tasteskill inspect at 1440, 768 and 390: 0 FAIL on both pages;
+  - lint clean;
+  - axe (WCAG 2.2 AA): 0 violations on both pages, with motion on and with reduced motion;
+  - no console errors, and no hidden content after a full scroll;
+  - the WebGL fallback and the reduced-motion state were both checked.
+- Awaiting owner approval. Phase 1 is on hold until the new direction is approved.
+
 ## Next
 - **Phase 1, home:**
   - rebuild `/` in Docket, with live settings and products;

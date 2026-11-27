@@ -28,3 +28,10 @@ Each entry: the date, the decision, and why.
   - Lottie marks load on demand, and CSS overrides their stroke so the pen reads on both carbon and paper.
   - The printer keeps the old docket's content while it tears away.
   - CI runs page checks (7 widths, overflow, axe, links, console, complete-at-rest) and Lighthouse on mobile. Pages not rebuilt yet are reported but don't fail CI.
+
+## 27 Nov 2026: Docket replaced by "Hold it before you buy the lot"
+- **Why:** the owner rejected Docket as looking AI-made. Its tells: monospace everywhere, a dark ground with one accent, a receipt metaphor explained on the page, headings as questions, no real photography.
+- **New direction:** a split stage. The fixed half is the sample you are holding (photographs, then the 3D jug and the lot behind it); the other half is a well-set reading column. Dealt by the tasteskill draw (`split-stage`, seed 233889690); the itinerary slip was redrawn to full-bleed verb panels because a slip repeats the rejected receipt.
+- **Type:** STIX Two Text only, five sizes. **Colour:** kraft carton ground, carton-ink black, racking steel, a cool white field, hazard yellow on small things only. These colours come from the subject, not from the dealt forest and lime (lime on dark green is a known AI tell).
+- **Motion:** four verbs from warehouse handling: lift, roll, stack, light. See `docs/rebuild/concepts-r3/MOTION.md`.
+- **Gate:** the owner approves the prototype before DESIGN.md, the tokens and the phase 0 components are redone.
