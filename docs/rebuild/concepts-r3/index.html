@@ -1,0 +1,292 @@
+<title>Lotwise</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Lotwise keeps a sample of every product on a shelf in Sydney or Brisbane. Order one for A$25, see the price landed at your door, then order the lot.">
+<link rel="preload" href="fonts/stix-two-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/stix-two-text-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add("js")</script>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="stage-wrap">
+  <main id="main" class="column">
+    <header class="bar">
+      <a class="word" href="index.html" aria-label="Lotwise, home">Lotwise</a>
+      <nav aria-label="Main">
+        <a class="link" href="listing.html">Products</a>
+        <a class="link" href="#how">How it works</a>
+        <a class="link" href="#pricing">Pricing</a>
+        <a class="link" href="#signin">Sign in</a>
+      </nav>
+      <a class="btn btn--bar" href="#pricing"><span>Join for A$60</span></a>
+    </header>
+
+    <section class="hero" data-stage="photos" aria-labelledby="h1">
+      <div class="band" aria-hidden="true"></div>
+      <div class="hero__body" data-lift>
+        <h1 id="h1" style="--i:0">Hold it before you buy the lot.</h1>
+        <p class="lede" style="--i:1">Online, every product is a photo behind glass. We keep a sample of each one on a shelf in Sydney or Brisbane. Order it for A$25, see the price landed at your door, then order the run.</p>
+        <a class="btn" href="#showcase" style="--i:2"><span>Price a product</span></a>
+      </div>
+      <p class="hero__foot">
+        <a class="link" href="#how">How it works</a>
+        <a class="link" href="#proof">What every listing shows</a>
+        <a class="link" href="#pricing">Pricing</a>
+      </p>
+    </section>
+
+    <section class="showcase" id="showcase" data-stage="plate" aria-labelledby="sc-h">
+      <div data-lift>
+        <h2 id="sc-h" style="--i:0">Priced to your door</h2>
+        <div class="tabs" role="group" aria-label="How many units" style="--i:1">
+          <button type="button" data-qty="300" aria-pressed="true">300 units</button>
+          <button type="button" data-qty="1000" aria-pressed="false">1,000 units</button>
+          <button type="button" data-qty="3000" aria-pressed="false">3,000 units</button>
+        </div>
+      </div>
+      <figure class="mobile-plate"><div class="plate__square" data-plate><img class="plate__still" src="media/jug-still.jpg" width="960" height="960" alt="The stainless milk jug on its felt mat" loading="lazy"></div><figcaption class="plate__cap">Drag to turn it. The cartons behind it are the run you are pricing.</figcaption></figure>
+      <div class="item" data-lift>
+        <div class="item__head" style="--i:0">
+          <h3>Milk jug, 600 ml</h3>
+          <p class="holo" aria-label="Visited 9 April 2026, filmed 12 April 2026"><span>Visited<br>9 Apr 2026</span><span>Filmed<br>12 Apr 2026</span></p>
+        </div>
+        <p style="--i:1">Stainless steel with etched measures, from a trading company in Foshan. Three units sit on shelf B2 in Sydney and two on shelf A2 in Brisbane.</p>
+        <div class="price" style="--i:2">
+          <strong data-landed aria-live="polite">A$6.85</strong>
+          <span>a unit, landed</span>
+        </div>
+        <div class="heat" style="--i:3">
+          <div class="heat__bar" aria-hidden="true"><span class="heat__mark" data-heat></span></div>
+          <p class="heat__key"><span>A$6.85 at 300 units</span><span>A$5.04 at 3,000 units</span></p>
+        </div>
+        <table class="lines" style="--i:4" aria-label="How the landed price adds up">
+          <tbody data-lines>
+            <tr><td>Goods, US$3.15 at 1.55</td><td>A$4.88</td></tr>
+            <tr><td>Freight from Guangzhou</td><td>A$0.28</td></tr>
+            <tr><td>Duty, none with a ChAFTA certificate</td><td>A$0.00</td></tr>
+            <tr><td>Broker, A$350 across 300</td><td>A$1.17</td></tr>
+            <tr><td>GST, 10%</td><td>A$0.52</td></tr>
+            <tr><td>Landed</td><td>A$6.85</td></tr>
+          </tbody>
+        </table>
+        <div class="cells" style="--i:5">
+          <button type="button" class="btn" data-seal><span class="seal" aria-hidden="true"></span><span>Order the sample, A$25</span></button>
+          <a class="btn btn--tone" href="listing.html"><span>Open the listing</span></a>
+        </div>
+        <p class="note" style="--i:6">An example listing from our demo catalogue.</p>
+      </div>
+    </section>
+  </main>
+
+  <aside class="stage" aria-label="Pictures">
+    <figure class="stage__layer on first" data-layer="photos" data-fluted>
+      <img src="media/hub-orange-racking.jpg" width="1600" height="2400" alt="A long aisle of racking with orange beams, stacked with cartons">
+    </figure>
+    <figure class="stage__layer" data-layer="photos">
+      <img src="media/hub-team-at-racks.jpg" width="1600" height="2400" alt="Three warehouse workers talking beside racking">
+    </figure>
+    <figure class="stage__layer" data-layer="photos">
+      <img src="media/hub-forklift-shelves.jpg" width="1600" height="2000" alt="A yellow forklift parked between full shelves">
+    </figure>
+    <figure class="stage__layer plate" data-layer="plate">
+      <div class="plate__square" data-plate>
+        <img class="plate__still" src="media/jug-still.jpg" width="960" height="960" alt="The stainless milk jug on its felt mat" loading="lazy">
+      </div>
+    </figure>
+    <p class="stage__cap" data-cap>Illustrative photograph</p>
+  </aside>
+</div>
+
+<section class="verbs" id="how" aria-label="How it works">
+
+  <article class="verb verb--visit" data-scene="visit">
+    <div class="verb__media">
+      <video muted loop playsinline preload="none" poster="media/factory-operator.jpg" data-src="media/factory-operator.mp4" aria-label="An operator working a machine on a factory floor"></video>
+      <canvas class="scene-canvas" aria-hidden="true"></canvas>
+    </div>
+    <div class="verb__hold">
+      <h2>Visit</h2>
+      <p class="verb__say" data-lift><span style="--i:0">On a directory, a supplier is a line of text. Our team goes to the factory and films the floor before a single product is listed.</span><small style="--i:1">Illustrative footage</small></p>
+    </div>
+  </article>
+
+  <article class="verb verb--shelve" data-scene="shelve">
+    <div class="verb__media blueprint">
+      <svg class="hubplan" viewBox="0 0 1200 760" role="img" aria-labelledby="plan-t">
+        <title id="plan-t">Plan of the Sydney hub. Your sample is on shelf B2; the sealed master is on shelf A1.</title>
+        <defs>
+          <pattern id="floor" width="16" height="16" patternUnits="userSpaceOnUse"><rect x="7" y="7" width="2.4" height="2.4" fill="#eef0f0" opacity=".28"/></pattern>
+        </defs>
+        <rect class="plan__floor" x="80" y="80" width="1040" height="600" fill="url(#floor)"/>
+        <path class="plan__line" d="M80 80H1120V680H760M640 680H80Z"/>
+        <path class="plan__line plan__thin" d="M640 680v28M760 680v28"/>
+        <g class="plan__racks"></g>
+        <rect class="plan__b2" x="0" y="0" width="0" height="0"/>
+        <rect class="plan__a1" x="0" y="0" width="0" height="0"/>
+        <g class="plan__labels"></g>
+      </svg>
+    </div>
+    <div class="verb__hold">
+      <h2>Shelve</h2>
+      <p class="verb__say" data-lift><span style="--i:0">Units from the same run get an address. This one is Sydney, aisle B, shelf 2, with the sealed master on A1.</span><small style="--i:1">Illustrative plan, not to scale</small></p>
+    </div>
+  </article>
+
+  <article class="verb verb--send" data-scene="send">
+    <div class="verb__media blurred">
+      <video muted loop playsinline preload="none" poster="media/hub-sample-picker.jpg" data-src="media/hub-sample-picker.mp4" aria-label="A worker carrying a carton down an aisle"></video>
+    </div>
+    <div class="verb__hold">
+      <h2>Send</h2>
+      <div class="label" data-lift aria-label="Dispatch label for your sample">
+        <div class="label__row" style="--i:0"><img src="tex/label-jug.png" width="240" height="204" alt="" class="label__pic"><p><b>Sample</b><br>Milk jug, 600 ml<br>CF-CN208-0385-S04</p></div>
+        <dl style="--i:1">
+          <div><dt>From</dt><dd>Lotwise, Sydney hub, shelf B2</dd></div>
+          <div><dt>To</dt><dd>Your shop</dd></div>
+          <div><dt>Leaves</dt><dd>Within 2 business days</dd></div>
+        </dl>
+        <svg class="label__code" viewBox="0 0 300 48" aria-hidden="true" style="--i:2"></svg>
+      </div>
+      <p class="verb__say" data-lift><span style="--i:0">Order the sample and it leaves the shelf within two business days. The A$25 comes off your lot if you order within 90 days.</span><small style="--i:1">Illustrative footage</small></p>
+    </div>
+  </article>
+
+  <article class="verb verb--decide" data-scene="decide">
+    <div class="verb__media">
+      <img class="decide__shop" src="tex/shop-painted.jpg" width="1000" height="1500" alt="A painted impression of a shop aisle" loading="lazy">
+      <img class="decide__jug" src="tex/jug-cut.png" width="531" height="451" alt="The milk jug, in focus" loading="lazy">
+    </div>
+    <div class="verb__hold">
+      <h2>Decide</h2>
+      <p class="verb__say" data-lift><span style="--i:0">Picture it on your own shelf, then stop picturing. You have 14 days with it in your hands.</span><small style="--i:1">Painted from an illustrative photograph</small></p>
+    </div>
+  </article>
+
+  <article class="verb verb--inspect" data-scene="inspect">
+    <div class="verb__media">
+      <video muted loop playsinline preload="none" poster="media/hub-qc-check.jpg" data-src="media/hub-qc-check.mp4" aria-label="A worker checking stock on a tablet"></video>
+      <canvas class="scene-canvas" aria-hidden="true"></canvas>
+    </div>
+    <div class="verb__hold">
+      <h2>Inspect</h2>
+      <p class="verb__say" data-lift><span style="--i:0">Before your lot sails, we can check it against the sample you held, for A$470. Move the glass to look closer.</span><small style="--i:1">Illustrative footage</small></p>
+    </div>
+  </article>
+
+  <article class="verb verb--ship" data-scene="ship">
+    <div class="verb__media sea">
+      <img class="sea__sky" src="tex/sky.jpg" width="1600" height="1000" alt="" loading="lazy">
+      <img class="sea__hills" src="tex/hills.png" width="2400" height="900" alt="" loading="lazy">
+      <canvas class="sea__water" aria-hidden="true"></canvas>
+    </div>
+    <div class="verb__hold">
+      <h2>Ship</h2>
+      <figure class="route" aria-label="Route from Guangzhou to Sydney">
+        <svg viewBox="0 0 400 260" aria-hidden="true">
+          <image href="tex/contours.svg" x="-40" y="-30" width="480" height="320" preserveAspectRatio="xMidYMid slice"/>
+          <path class="route__path" d="M70 60 C 170 40, 210 150, 250 170 S 330 210, 340 220"/>
+          <circle class="route__end" cx="70" cy="60" r="5"/><circle class="route__end" cx="340" cy="220" r="5"/>
+          <rect class="route__box" x="-7" y="-5" width="14" height="10"/>
+          <text x="82" y="56">Guangzhou</text><text x="290" y="244">Sydney</text>
+        </svg>
+        <figcaption>Not to scale</figcaption>
+      </figure>
+      <p class="verb__say" data-lift><span style="--i:0">A 30% deposit starts the run: 36 days to make the jug, then the sea from Guangzhou to your door, landed.</span><small style="--i:1">Touch the water</small></p>
+    </div>
+  </article>
+</section>
+
+<section class="proof" id="proof" aria-labelledby="pf-h">
+  <h2 id="pf-h">Every listing shows</h2>
+  <ul class="proof__names">
+    <li class="kind">The maker</li>
+    <li>The city it is in</li>
+    <li>Factory or trading company</li>
+    <li>Years exporting</li>
+    <li>The day we visited</li>
+    <li>The day we filmed</li>
+    <li>Its score out of 75</li>
+    <li class="kind">The product</li>
+    <li>The minimum order</li>
+    <li>Days to make it</li>
+    <li>The port it sails from</li>
+    <li>Price at each quantity</li>
+    <li>Test reports and expiry</li>
+    <li>Its tariff code</li>
+    <li class="kind">The landed price</li>
+    <li>Factory price in US dollars</li>
+    <li>The exchange rate used</li>
+    <li>Freight per unit</li>
+    <li>Duty, or none with a ChAFTA certificate</li>
+    <li>The broker fee, shared across the run</li>
+    <li>GST</li>
+    <li class="kind">The sample</li>
+    <li>Which hub holds it</li>
+    <li>Which shelf</li>
+    <li>How many are in stock</li>
+    <li>When it was checked against the run</li>
+  </ul>
+</section>
+
+<section class="pricing" id="pricing" aria-label="Pricing">
+  <div class="plan plan--a" data-lift>
+    <h2 style="--i:0">Your first three months</h2>
+    <p style="--i:1">Order samples, price lots and place one when it is right.</p>
+    <p class="inc" style="--i:2">Paid once for the first three months. Samples are A$25 each, and the fee comes off your lot if you order within 90 days.</p>
+    <div class="plan__foot" style="--i:3">
+      <p class="plan__price">A$60<small>once</small></p>
+      <a class="btn" href="#join"><span>Join for A$60</span></a>
+    </div>
+  </div>
+  <div class="plan plan--b" data-lift>
+    <h2 style="--i:0">After that</h2>
+    <p style="--i:1">A$45 a month, or A$450 a year, which is two months free.</p>
+    <p class="inc" style="--i:2">Every listing, every landed price and every sample at A$25. We charge no fee on your orders: factories pay us 5% from their side. We check your ABN and switch your account on within one business day.</p>
+    <div class="plan__foot" style="--i:3">
+      <p class="plan__price">A$45<small>a month</small></p>
+      <a class="btn btn--light" href="#join"><span>Join for A$60</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="faq" id="questions" aria-labelledby="fq-h">
+  <h2 id="fq-h">Questions before your first sample</h2>
+  <div class="faq__text">
+    <p style="--i:0"><b>How fast does a sample leave?</b> Within two business days of your order, from whichever hub holds it.</p>
+    <p style="--i:1"><b>What does a sample cost?</b> A$25. If you order the lot within 90 days, the A$25 comes off your order.</p>
+    <p style="--i:2"><b>How long do I have to decide?</b> Fourteen days with the sample. Price the lot at any quantity while you hold it.</p>
+    <p style="--i:3"><b>Who are the suppliers?</b> Factories and trading companies in China that our team has visited and filmed. Each listing gives the city, the day of the visit and a score out of 75 across five checks.</p>
+    <p style="--i:4"><b>What is in the landed price?</b> The factory price at the exchange rate shown, freight, duty (none when the product carries a ChAFTA certificate of origin), the broker fee split across your quantity, and 10% GST.</p>
+    <p style="--i:5"><b>What if the lot doesn't match the sample?</b> Book an inspection for A$470 and we check the run against the sample you held before it sails.</p>
+    <p style="--i:6"><b>Is there a minimum order?</b> Yes, set by the factory and shown on every listing. The milk jug's is 300 units.</p>
+    <p style="--i:7"><b>How long does a lot take?</b> The days to make it are on the listing, 36 for the jug, then sea freight from the port named there.</p>
+    <p style="--i:8"><b>Who can join?</b> Australian businesses with an ABN. We check it and switch your account on within one business day.</p>
+    <p style="--i:9"><b>Do you take a cut of my order?</b> No. Factories pay us 5% from their side, so the landed price is what you pay.</p>
+  </div>
+</section>
+
+<section class="close" aria-labelledby="cl-h">
+  <img src="media/hub-boxes-stacked.jpg" width="1600" height="1200" alt="Cartons stacked high under a warehouse roof" loading="lazy">
+  <div class="close__text" data-lift>
+    <h2 id="cl-h" style="--i:0">Start with one unit.</h2>
+    <p style="--i:1">Pick a product, order the sample, and decide with it on your counter.</p>
+    <a class="btn btn--light" href="listing.html" style="--i:2"><span>Browse products</span></a>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>Wholesale you can hold first</p>
+  <nav aria-label="Footer">
+    <a class="link" href="listing.html">Products</a>
+    <a class="link" href="#how">How it works</a>
+    <a class="link" href="#pricing">Pricing</a>
+    <a class="link" href="#questions">Questions</a>
+  </nav>
+  <p class="r">© 2026 Lotwise <a class="link" href="#privacy" style="margin-left:20px">Privacy</a></p>
+  <div class="foot__word" aria-hidden="true"><span>Lotwise</span><canvas></canvas></div>
+  <p class="foot__note">The name above is drawn in 3,000 dots, one for each unit in a large run. Move across it.</p>
+</footer>
+
+<script src="vendor/lottie_light.min.js"></script>
+<script src="site.js" type="module"></script>
+<script src="scenes.js" type="module"></script>
