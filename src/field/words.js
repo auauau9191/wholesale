@@ -41,6 +41,10 @@ export const errors = {
     "File verification failed. Keep the original and check the copy.",
     "Dosya doğrulanamadı. Orijinali saklayın ve kopyayı kontrol edin.",
   ],
-  size: ["Choose a non-empty file up to 2 GiB.", "En fazla 2 GiB boyutunda, boş olmayan bir dosya seçin."],
+  quota: [
+    "The shared 64 MiB test limit is full. Keep originals. Your draft is still on this device.",
+    "Ortak 64 MiB test sınırı doldu. Orijinalleri saklayın. Taslak cihazınızda.",
+  ],
+  size: ["Choose a non-empty file up to 64 MiB.", "En fazla 64 MiB boyutunda, boş olmayan bir dosya seçin."],
   replace: ["Replace the rejected evidence before approval.", "Onaydan önce reddedilen dosyayı değiştirin."],
 };

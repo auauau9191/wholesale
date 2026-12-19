@@ -25,7 +25,6 @@ assert.match(
 const admin = new pg.Client(dbUrl);
 const people = { lin: randomUUID(), mei: randomUUID(), review: randomUUID(), unknown: randomUUID() };
 const sessions = new Map();
-const staged = new Map();
 const puts = [];
 let interrupt = false,
   dropReceipt = false;
@@ -68,15 +67,7 @@ const env = {
   FIELD_MODE: "staging",
   FIELD_PUBLISHABLE_KEY: "sb_publishable_fixture",
   FIELD_DATABASE_URL: dbUrl.replace("postgres@", "lotwise_field_worker@"),
-  FIELD_MEDIA: {
-    async put(key, bytes) {
-      puts.push(key);
-      staged.set(key, bytes);
-    },
-    async get(key) {
-      return staged.has(key) ? { body: staged.get(key) } : null;
-    },
-  },
+  FIELD_STORAGE: "capped-postgres",
 };
 function session(name) {
   const id = people[name];
@@ -125,7 +116,7 @@ const server = createServer(async (req, res) => {
       const response = wrangler
         ? await fetch(workerOrigin + path, init)
         : await worker.fetch(new Request(url + path, init), env);
-      if (wrangler && req.method === "PUT" && response.ok) puts.push(path);
+      if (req.method === "PUT" && response.ok) puts.push(path);
       if (dropReceipt && path.startsWith("/api/visits/") && response.ok) {
         dropReceipt = false;
         res.statusCode = 503;
@@ -405,6 +396,19 @@ async function scenario() {
     ["save", "save", "submit", "return", "submit", "accept"],
   );
   assert.equal((await call("lin", path, attempt(final.version, "save", { body: final.body }))).status, 409);
+  const remaining =
+    64 * 1024 ** 2 - Number((await admin.query("select reserved from field.media_budget")).rows[0].reserved);
+  const allocate = (actor) =>
+    call(actor, "files", { id: randomUUID(), bytes: remaining, digest: "0".repeat(64) });
+  const racing = await Promise.all([allocate("lin"), allocate("mei")]);
+  assert.deepEqual(racing.map((r) => r.status).sort(), [200, 413]);
+  assert.equal(
+    Number((await admin.query("select reserved from field.media_budget")).rows[0].reserved),
+    67108864,
+  );
+  const { id, bytes, digest } = first.body.files[0];
+  assert.equal((await call("lin", "files", { id, bytes, digest })).status, 200);
+  console.log("PASS concurrent 64 MiB limit and retry at capacity");
   sessions.clear();
   await button(review, "Visits");
   await button(review, "Refresh");

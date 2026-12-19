@@ -8,7 +8,7 @@ function config(env) {
   const key = env.FIELD_PUBLISHABLE_KEY;
   check(
     env.FIELD_MODE === "staging" &&
-      env.FIELD_MEDIA &&
+      env.FIELD_STORAGE === "capped-postgres" &&
       env.FIELD_DATABASE_URL &&
       /^sb_publishable_[\w-]+$/.test(key),
     503,
@@ -45,7 +45,7 @@ async function handler(request, env) {
     const staff = (await db.query("select id,code,role from field.staff where active and id=$1", [id]))
       .rows[0];
     check(staff, 403, "denied");
-    if (path.startsWith("/api/files")) return await fileRequest(db, staff, request, path, env.FIELD_MEDIA);
+    if (path.startsWith("/api/files")) return await fileRequest(db, staff, request, path);
     if (path === "/api/visits" && request.method === "GET") {
       const visits = (
         await db.query(
@@ -79,6 +79,7 @@ export default {
       return await handler(request, env);
     } catch (e) {
       if (e instanceof z.ZodError || e instanceof SyntaxError) return reply({ error: "invalid" }, 400);
+      if (e.code === "LW064") return reply({ error: "quota" }, 413);
       if (e.code === "23505") return reply({ error: "conflict" }, 409);
       if (e.fieldError) return reply({ error: e.message }, e.fieldError);
       // Never log tokens, visit bodies, object keys or database connection details.

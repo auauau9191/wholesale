@@ -233,8 +233,8 @@ export default function Editor({
           </h2>
           <p>
             {t(
-              "Keep originals on the camera or phone. Leave this screen open until copying finishes.",
-              "Orijinalleri kamera veya telefonda tutun. Kopyalama bitene kadar ekranı açık bırakın.",
+              "64 MiB shared across all test visits. Keep originals on the camera or phone. Leave this screen open until copying finishes.",
+              "Tüm test ziyaretleri için toplam 64 MiB. Orijinalleri kamera veya telefonda tutun. Kopyalama bitene kadar ekranı açık bırakın.",
             )}
           </p>
           {!readOnly && (

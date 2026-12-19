@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { z } from "zod";
 import { MAX_FILE, PART } from "../src/field/model.js";
 
@@ -16,7 +17,7 @@ export async function parse(request) {
   return JSON.parse(raw);
 }
 
-export async function fileRequest(db, staff, request, path, bucket) {
+export async function fileRequest(db, staff, request, path) {
   if (path === "/api/files" && request.method === "POST") {
     check(staff.role === "operator", 403, "denied");
     const { id, bytes, digest } = descriptor.parse(await parse(request));
@@ -47,10 +48,10 @@ export async function fileRequest(db, staff, request, path, bucket) {
     )
   ).rows[0];
   check(file && i < Math.ceil(file.bytes / PART), 404, "unavailable");
-  const key = [file.owner, id, i].join("/") + "/";
   if (request.method === "GET") {
     check(file.hashes[i], 404, "unavailable");
-    const obj = await bucket.get(key + file.hashes[i]);
+    const obj = (await db.query("select content as body from field.parts where file=$1 and part=$2", [id, i]))
+      .rows[0];
     check(obj, 503, "retry");
     if (staff.role === "reviewer" && file.status === "submitted") {
       await db.query(
@@ -78,12 +79,24 @@ export async function fileRequest(db, staff, request, path, bucket) {
   ).join("");
   check(bytes.byteLength === expected && hash === request.headers.get("x-part-sha"), 400, "integrity");
   if (i === file.hashes.length) {
-    await bucket.put(key + hash, bytes);
-    // Racing writes have distinct object keys. Only the winner advances the cursor.
-    await db.query(
-      "update field.files set hashes=array_append(hashes,$1) where id=$2 and cardinality(hashes)=$3",
-      [hash, id, i],
-    );
+    await db.query("begin");
+    try {
+      const ack = await db.query(
+        "update field.files set hashes=array_append(hashes,$1) where id=$2 and cardinality(hashes)=$3",
+        [hash, id, i],
+      );
+      if (ack.rowCount) {
+        await db.query("insert into field.parts(file,part,content) values($1,$2,$3)", [
+          id,
+          i,
+          Buffer.from(bytes),
+        ]);
+      }
+      await db.query("commit");
+    } catch (e) {
+      await db.query("rollback");
+      throw e;
+    }
   }
   const saved = (await db.query("select hashes from field.files where id=$1", [id])).rows[0];
   check(saved.hashes[i] === hash, 409, "integrity");

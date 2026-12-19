@@ -24,7 +24,7 @@ npm run test:field
 node scripts/qa/field.mjs --wrangler
 ~~~
 
-The first run uses an in-memory object store. The second starts Wrangler on loopback ports 8834 and 9231 with a temporary local R2 store. Both use a local Auth fixture, real PostgreSQL and Chromium. The browser checks an interrupted three-part synthetic file, a lost save response, a duplicate label, two operators, a reviewer, low storage, rejection, replacement, sign-in expiry and version conflicts. To check the entry screen, serve dist/field on loopback and run the repository gate.
+The first run calls the Worker in Node. The second starts Wrangler on loopback ports 8834 and 9231. Both write private file parts to PostgreSQL and test two concurrent requests for the last available bytes. Both use a local Auth fixture, real PostgreSQL and Chromium. The browser checks an interrupted three-part synthetic file, a lost save response, a duplicate label, two operators, a reviewer, low storage, rejection, replacement, sign-in expiry and version conflicts. To check the entry screen, serve dist/field on loopback and run the repository gate.
 
 ~~~sh
 node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths / --out qa-report/field
@@ -32,7 +32,7 @@ node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths / --out qa-report
 
 ## Dedicated hosted staging
 
-1. Confirm the separate staging project, Worker, private R2 bucket, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh staging project only, apply the SQL under field/supabase/migrations in filename order. Check migration history first. Never replay the storefront schema or either seed dataset here.
+1. Confirm the separate staging project, Worker, private media tables, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh staging project only, apply the SQL under field/supabase/migrations in filename order. Check migration history first. Never replay the storefront schema or either seed dataset here.
 2. Create test identities in staging Auth without sending real email. Copy the Auth UUIDs into field.staff as operator and reviewer accounts. Use distinct people and codes. Example placeholders follow. Use a third identity for the second operator.
 
 ~~~sql
@@ -49,11 +49,12 @@ insert into field.staff(id,code,role) values
 ALTER ROLE lotwise_field_worker LOGIN;
 ~~~
 
-4. Use a new Worker named lotwise-field-staging and a dedicated private R2 bucket of the same name. Keep public development URLs and custom domains for the bucket disabled. Confirm account costs before enabling any billable service. Bind FIELD_MEDIA to that bucket, as specified in field/wrangler.jsonc. Configure only this Worker. No production routes, cron triggers, live email or payment credentials.
+4. Use a new Worker named lotwise-field-staging with the capped PostgreSQL configuration. R2 stays disabled. Configure only this Worker. No production routes, cron triggers, live email or payment credentials.
 
 | Worker setting | Value |
 | --- | --- |
 | FIELD_MODE | staging |
+| FIELD_STORAGE | capped-postgres |
 | FIELD_SUPABASE_URL | Dedicated staging project URL, with no trailing slash |
 | FIELD_PUBLISHABLE_KEY | Staging Auth publishable key beginning with sb_publishable_ |
 | FIELD_DATABASE_URL | Secret containing the staging Supavisor connection URI with username lotwise_field_worker.PROJECT_REF and its own percent-encoded password. Keep the host and port from the staging Connect panel. Omit query parameters. TLS verification is enabled in the Worker. |
@@ -64,17 +65,25 @@ Only the URL and publishable key reach the client. Test with an isolated mail de
 npx wrangler deploy --config field/wrangler.jsonc --keep-vars
 ~~~
 
-Confirm the Worker version, project reference, R2 binding and absence of scheduled triggers. Check that /api/config works, /api/visits returns 401 without a session and unlisted users get 403. A missing binding should give a setup error. Check actual permission boundaries before importing any real data. For rollback, disable the field route or restore the last known good field Worker version. Disable the dedicated database login if needed. Preserve all database records, local drafts and objects. Test backup restoration on a separate project before any live migration.
+Confirm the Worker version, project reference, media limit and absence of scheduled triggers. Check that /api/config works, /api/visits returns 401 without a session and unlisted users get 403. A missing binding should give a setup error. Check actual permission boundaries before importing any real data. For rollback, disable the field route or restore the last known good field Worker version. Disable the dedicated database login if needed. Preserve all database records, local drafts and objects. Test backup restoration on a separate project before any live migration.
 
 ## Rehearsal on the trip equipment
 
 - Sign in online with the assigned operator and wait for Offline ready. Start in the browser or installed app you will use throughout. Reopen offline. Create one candidate, two categories, three distinct products and three tags. Each product currently has one candidate unit. A C-number identifies a visit candidate, not a deduplicated legal supplier. P-numbers identify product records. Keep the UUIDs for cross-checks. Relabelling keeps the previous tag reserved.
-- Select a phone photo, a document and a DJI clip transferred through Files. Classify and link each. Keep originals. Wait until copying finishes before closing. The current per-file limit is 2 GiB. Check local free space, camera model and file format. Test larger media separately before relying on the workflow.
+- Select a phone photo, a document and a DJI clip transferred through Files. Classify and link each. Keep originals. Wait until copying finishes before closing. The shared staging limit is 64 MiB across all files. Use a short test clip. Check local free space, camera model and file format. Test larger media separately before relying on the workflow.
 - Use Sync draft to share with a second operator by code. Use Submit for review when ready. Reconnect in the foreground. Interrupt a large upload, force-close, reopen offline, then reconnect and retry twice. Check counts and hashes. Upload progress is recovered from the last acknowledged 4 MiB part. Keep the original through review and compare with the original camera checksum.
 - Have the second operator add evidence and make an overlapping edit. Inspect the server version before choosing which copy to keep. There is no automatic merge. Copy any conflicting work you want to retain before choosing Use server copy.
 - On another device, verify and download each file. Confirm byte counts and SHA-256, play the entire clip and check content and permissions. Return a document with a reason. Confirm an unrelated account has no access. Replace the file, submit and independently review again. The same rejected bytes cannot be submitted under another filename. Acceptance is private.
 - Record device, iOS version, app mode, network, tested version, free space, officer IDs, visit and file IDs, elapsed time, failures, reviewer and outcome. Repeat on mobile data and on mainland China networks. Test sign-in expiry and low storage. Keep a separate field record until all tests pass.
 
+## Shared file budget
+
+The database reserves each file’s full size on first registration. Concurrent reservations compete for the same 67,108,864 bytes. Identical retries keep their original reservation. The limit covers original payload bytes only. Database indexes, metadata, history and database overhead are additional. There is no automatic release for abandoned uploads or rejected evidence. Preserve audit history. Check the remaining budget before each run.
+
+~~~sql
+select reserved,67108864-reserved as available from field.media_budget;
+~~~
+
 ## Known limits
 
-Drafts and file parts live in browser storage and can be evicted or accessed by someone with the unlocked device. Signing out does not erase them. Use one assigned profile per device and keep a separate secure backup. Reconnect to sign out. Clear confirmed file copies only after review. Removed or interrupted files may leave local parts or private objects for later reconciliation. There is no automatic retention policy yet. Review downloads can consume significant memory on a phone. Use a desktop for large-file review until device limits are measured. The test fixture provides no evidence of actual iOS, DJI, mainland connectivity, hosted email, backup recovery or live Auth performance.
+Drafts and file parts live in browser storage and can be evicted or accessed by someone with the unlocked device. Signing out does not erase them. Use one assigned profile per device and keep a separate secure backup. Reconnect to sign out. Clear confirmed file copies only after review. Removed or interrupted files may leave local parts or database reservations for later reconciliation. There is no automatic retention policy yet. Review downloads can consume significant memory on a phone. Use a desktop for large-file review until device limits are measured. The test fixture provides no evidence of actual iOS, DJI, mainland connectivity, hosted email, backup recovery or live Auth performance.

@@ -1,5 +1,5 @@
 export const PART = 4 * 1024 * 1024;
-export const MAX_FILE = 2 * 1024 ** 3;
+export const MAX_FILE = 64 * 1024 ** 2;
 export const kinds = {
   registration: ["Registration", "Şirket kaydı"],
   certificate: ["Certificate", "Sertifika"],
