@@ -9,6 +9,12 @@ export const statuses = {
   accept: ["Accepted", "Onaylandı"],
 };
 export const errors = {
+  mismatch: ["The passwords don’t match. Enter them again.", "Parolalar eşleşmiyor. Tekrar girin."],
+  password: ["Choose a different password and try again.", "Farklı bir parola seçip tekrar deneyin."],
+  invite: [
+    "This invitation has expired or was already used. Sign in or ask for a new invitation.",
+    "Bu davetin süresi dolmuş veya davet zaten kullanılmış. Giriş yapın ya da yeni bir davet isteyin.",
+  ],
   setup: [
     "Staging is not configured. Check the Worker bindings.",
     "Test ortamı hazır değil. Worker ayarlarını kontrol edin.",

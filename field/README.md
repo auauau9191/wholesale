@@ -25,16 +25,18 @@ node scripts/qa/field.mjs --wrangler
 node scripts/qa/field.mjs --wrangler --webkit
 ~~~
 
-The first run calls the Worker in Node. The second starts Wrangler on loopback ports 8834 and 9231. The third runs the same scenario with headless WebKit. Its server drops HTTP requests during the outage because Playwright’s WebKit offline switch also blocks local blob reads. Chromium uses the browser offline switch. All runs write private file parts to PostgreSQL and test two concurrent requests for the last available bytes. All use a local Auth fixture and real PostgreSQL. The browser checks an interrupted three-part synthetic file, a lost save response, a duplicate label, two operators, a reviewer, low storage, rejection, replacement, sign-in expiry and version conflicts. To check the entry screen, serve dist/field on loopback and run the repository gate.
+The first run calls the Worker in Node. The second starts Wrangler on loopback ports 8834 and 9231. The third runs the same scenario with headless WebKit. Its server drops HTTP requests during the outage because Playwright’s WebKit offline switch also blocks local blob reads. Chromium uses the browser offline switch. All runs write private file parts to PostgreSQL and test two concurrent requests for the last available bytes. All use a local Auth fixture and real PostgreSQL. The browser checks one-time setup, password retry, replay prevention on an already signed-in device, an interrupted three-part synthetic file, a lost save response, a duplicate label, two operators, a reviewer, low storage, rejection, replacement, sign-in expiry and version conflicts. To check the entry screen, serve dist/field on loopback and run the repository gate.
 
 ~~~sh
-node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths / --out qa-report/field
+node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths /,/#invite=fixture --out qa-report/field
 ~~~
 
 ## Dedicated hosted staging
 
 1. Confirm the separate staging project, Worker, private media tables, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh, empty Supabase staging project with Vault enabled, apply the SQL under field/supabase/migrations in filename order. Stop before the final provisioning migration if the dedicated service login has not been approved. Check migration history first. Never replay the storefront schema or either seed dataset here.
-2. Create test identities in staging Auth without sending real email. Copy the Auth UUIDs into field.staff as operator and reviewer accounts. Use distinct people and codes. Example placeholders follow. Use a third identity for the second operator.
+2. Create staging Auth identities only for approved staff. For private setup, use Supabase Auth admin generateLink with type invite in a trusted staging environment. Match the returned email and new Auth UUID to the approved recipient before granting a role. Deliver each recipient only their own staging origin followed by /#invite= and the URL-encoded hashed_token. Treat that value as a one-time credential. Never put it in the query string, source control, screenshots or logs. The client strips the fragment and waits for password submission before verification. Close any tabs running an older app before opening the invitation.
+
+   Copy the Auth UUIDs into field.staff. Use distinct people and codes. Omit the reviewer row until an independent reviewer is appointed. Use Sync draft while review is unassigned because submission locks editing. Example placeholders follow.
 
 ~~~sql
 insert into field.staff(id,code,role) values

@@ -26,6 +26,8 @@ assert.match(
 const admin = new pg.Client(dbUrl);
 const people = { lin: randomUUID(), mei: randomUUID(), review: randomUUID(), unknown: randomUUID() };
 const sessions = new Map();
+let redemptions = 0;
+let passwordUpdates = 0;
 const puts = [];
 let httpCut = false;
 let interrupt = false,
@@ -102,10 +104,26 @@ const server = createServer(async (req, res) => {
     };
     const path = req.url.split("?")[0];
     if (path === "/auth/v1/health") return send({ ok: true });
+    if (path === "/auth/v1/verify") {
+      const { token_hash, type } = JSON.parse(body);
+      if (req.method === "POST" && token_hash === "single-use-fixture" && type === "invite" && !redemptions) {
+        redemptions++;
+        return send(session("lin"));
+      }
+      res.statusCode = 403;
+      return send({ code: "otp_expired", message: "Expired invitation" });
+    }
     if (path === "/auth/v1/token") return send(session(JSON.parse(body).email.split("@")[0]));
     if (path === "/auth/v1/user") {
       const id = sessions.get(req.headers.authorization?.split(" ")[1]);
       if (!id) res.statusCode = 401;
+      if (req.method === "PUT" && id === people.lin && JSON.parse(body).password === "fixture-invite") {
+        passwordUpdates++;
+        if (passwordUpdates === 1) {
+          res.statusCode = 422;
+          return send({ message: "Retry password setup" });
+        }
+      }
       return send({ id });
     }
     if (path.startsWith("/api/")) {
@@ -205,6 +223,46 @@ async function checkView(p, name) {
     if (width === 430) await p.screenshot({ path: "qa-report/field/" + name + ".png" });
   }
   await p.setViewportSize({ width: 430, height: 932 });
+}
+async function invitation() {
+  const ctx = await browser.newContext({
+    viewport: { width: 430, height: 932 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const p = await ctx.newPage();
+  active = p;
+  p.setDefaultTimeout(6500);
+  const link = url + "/#invite=single-use-fixture";
+  const submit = async (confirm = "fixture-invite") => {
+    await p.locator("input[name=password]").fill("fixture-invite");
+    await p.locator("input[name=confirm]").fill(confirm);
+    await button(p, "Set password and sign in");
+  };
+  await p.goto(link);
+  await wait(p, "Set your password");
+  await checkView(p, "activate");
+  assert.equal(new URL(p.url()).hash, "");
+  await submit("other-password");
+  await wait(p, "don’t match");
+  assert.equal(redemptions, 0);
+  await submit();
+  await wait(p, "Choose a different password");
+  await submit();
+  await wait(p, "LIN ·");
+  assert.equal(redemptions, 1);
+  assert.equal(passwordUpdates, 2);
+  // A prior sign-in must never be used to redeem a second person's link.
+  const second = await ctx.newPage();
+  active = second;
+  await second.goto(link);
+  await second.locator("input[name=password]").fill("fixture-invite");
+  await second.locator("input[name=confirm]").fill("fixture-invite");
+  await button(second, "Set password and sign in");
+  await wait(second, "expired or was already used");
+  assert.equal(passwordUpdates, 2);
+  await ctx.close();
+  console.log("PASS one-time invitation, mismatch, password retry, replay on signed-in device");
 }
 async function scenario() {
   assert.equal((await call(null, "visits")).status, 401);
@@ -465,6 +523,7 @@ try {
     browser = useWebKit
       ? await webkit.launch({ executablePath: webkit.executablePath() })
       : await chromium.launch();
+    await invitation();
     await scenario();
   } catch (e) {
     if (active && !active.isClosed()) console.error((await active.locator("body").innerText()).slice(0, 550));

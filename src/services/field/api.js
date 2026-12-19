@@ -12,11 +12,40 @@ const json = (body) => ({
 });
 const cacheKey = "field-identity";
 export const offlineUser = () => JSON.parse(localStorage.getItem(cacheKey) || "null");
-export async function login(email, password) {
+// Keep the invited session separate from any previous operator until setup succeeds.
+// Supabase consumes the ticket on verification. Reuse this in-memory session if
+// setting the password needs a retry, without ever persisting the ticket.
+let setup;
+async function activate(url, key, ticket, password) {
+  if (!setup || setup.ticket !== ticket) {
+    const client = createClient(url, key, {
+      auth: {
+        storageKey: "field-invite",
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    }).auth;
+    const { data, error } = await client.verifyOtp({ token_hash: ticket, type: "invite" });
+    if (error && (!error.status || error.status >= 500)) throw new Error("retry");
+    if (error || !data.session || !data.user?.email) throw new Error("invite");
+    setup = { ticket, client, email: data.user.email };
+  }
+  const { error } = await setup.client.updateUser({ password });
+  if (error) {
+    if (error.status === 401 || error.status === 403) throw new Error("invite");
+    throw new Error(error.status === 422 ? "password" : "retry");
+  }
+  const email = setup.email;
+  setup = null;
+  return email;
+}
+export async function login(email, password, ticket) {
   const res = await fetch("/api/config");
   if (!res.ok) throw new Error("setup");
   const { url, key } = await res.json();
   auth ||= createClient(url, key, { auth: { detectSessionInUrl: false } }).auth;
+  if (ticket) email = await activate(url, key, ticket, password);
   if (email) {
     const { error } = await auth.signInWithPassword({ email, password });
     if (error) throw new Error("session");

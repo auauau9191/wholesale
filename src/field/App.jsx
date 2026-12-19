@@ -20,6 +20,7 @@ export default function App() {
   const [online, network] = useState(navigator.onLine);
   const [ready, installed] = useState(false);
   const [staff, user] = useState(null);
+  const [invite, setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get("invite"));
   const [rows, setRows] = useState([]);
   const [server, remote] = useState([]);
   const [current, open] = useState("");
@@ -132,15 +133,16 @@ export default function App() {
       throw e;
     }
   }
-  async function connect(email, password) {
+  async function connect(email, password, ticket) {
     const cached = api.offlineUser();
-    if (!email && !cached) return;
-    if (!email && cached) {
+    if (!email && !ticket && !cached) return;
+    if (!email && !ticket && cached) {
       user(cached);
       setRows(await local.listDrafts(cached.id));
       if (!navigator.onLine) return;
     }
-    const data = await api.login(email, password);
+    const data = await api.login(email, password, ticket);
+    setInvite(null);
     user(data.staff);
     const drafts = await refresh(data.staff, data.visits);
     for (const draft of drafts) if (draft.pending) await send(data.staff, draft);
@@ -157,7 +159,10 @@ export default function App() {
     const off = () => network(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
-    run(() => connect());
+    if (invite) {
+      history.replaceState(null, "", location.pathname + location.search);
+      working(false);
+    } else run(() => connect());
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
@@ -271,27 +276,71 @@ export default function App() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
-                run(() => connect(f.get("email"), f.get("password")));
+                if (invite && f.get("password") !== f.get("confirm")) {
+                  fail("mismatch");
+                  return;
+                }
+                run(() => connect(f.get("email"), f.get("password"), invite));
               }}
             >
-              <h1>{t("Factory visits", "Fabrika ziyaretleri")}</h1>
-              <p>
-                {t(
-                  "Sign in on your assigned device. Drafts and files stay on this device for offline work.",
-                  "Size ayrılan cihazda giriş yapın. Taslaklar ve dosyalar çevrimdışı çalışma için cihazda kalır.",
-                )}
-              </p>
-              <label>
-                {t("Staff email", "Personel e-postası")}
-                <input type="email" required autoComplete="username" name="email" />
-              </label>
-              <label>
-                {t("Password", "Parola")}
-                <input type="password" required autoComplete="current-password" name="password" />
-              </label>
-              <button className="primary" disabled={!online}>
-                {t("Sign in", "Giriş yap")}
-              </button>
+              {invite ? (
+                <>
+                  <h1>{t("Set your password", "Parolanızı belirleyin")}</h1>
+                  <p>
+                    {t(
+                      "Choose a unique password of at least 12 characters for Lotwise Field staging.",
+                      "Lotwise Saha test ortamı için en az 12 karakterden oluşan benzersiz bir parola seçin.",
+                    )}
+                  </p>
+                  <label>
+                    {t("New password", "Yeni parola")}
+                    <input
+                      type="password"
+                      required
+                      minLength={12}
+                      autoComplete="new-password"
+                      name="password"
+                    />
+                  </label>
+                  <label>
+                    {t("Confirm password", "Parolayı doğrulayın")}
+                    <input
+                      type="password"
+                      required
+                      minLength={12}
+                      autoComplete="new-password"
+                      name="confirm"
+                    />
+                  </label>
+                  <button className="primary" disabled={!online}>
+                    {t("Set password and sign in", "Parolayı belirle ve giriş yap")}
+                  </button>
+                  <button type="button" className="plain" onClick={() => location.replace("/")}>
+                    {t("Back to sign in", "Giriş ekranına dön")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h1>{t("Factory visits", "Fabrika ziyaretleri")}</h1>
+                  <p>
+                    {t(
+                      "Sign in on your assigned device. Drafts and files stay on this device for offline work.",
+                      "Size ayrılan cihazda giriş yapın. Taslaklar ve dosyalar çevrimdışı çalışma için cihazda kalır.",
+                    )}
+                  </p>
+                  <label>
+                    {t("Staff email", "Personel e-postası")}
+                    <input type="email" required autoComplete="username" name="email" />
+                  </label>
+                  <label>
+                    {t("Password", "Parola")}
+                    <input type="password" required autoComplete="current-password" name="password" />
+                  </label>
+                  <button className="primary" disabled={!online}>
+                    {t("Sign in", "Giriş yap")}
+                  </button>
+                </>
+              )}
             </form>
           )
         ) : v ? (
