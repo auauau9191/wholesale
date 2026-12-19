@@ -49,6 +49,7 @@ export async function capture(uid, file, props, existing, progress) {
     return { id, name: file.name, digest, bytes: file.size, ...props };
   } catch (e) {
     await clearFile(uid, id);
+    if (e.name === "NotReadableError") throw new Error("unreadable");
     throw e;
   }
 }

@@ -11,7 +11,7 @@ npm ci
 npm run lint
 npm run test:unit
 npm run build
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run build:field
 npx wrangler deploy --dry-run --config field/wrangler.jsonc
 ~~~
@@ -22,9 +22,10 @@ Only use a new test cluster listening on loopback with local trust, with no othe
 export FIELD_TEST_DB=postgresql://postgres@127.0.0.1:55455/postgres
 npm run test:field
 node scripts/qa/field.mjs --wrangler
+node scripts/qa/field.mjs --wrangler --webkit
 ~~~
 
-The first run calls the Worker in Node. The second starts Wrangler on loopback ports 8834 and 9231. Both write private file parts to PostgreSQL and test two concurrent requests for the last available bytes. Both use a local Auth fixture, real PostgreSQL and Chromium. The browser checks an interrupted three-part synthetic file, a lost save response, a duplicate label, two operators, a reviewer, low storage, rejection, replacement, sign-in expiry and version conflicts. To check the entry screen, serve dist/field on loopback and run the repository gate.
+The first run calls the Worker in Node. The second starts Wrangler on loopback ports 8834 and 9231. The third runs the same scenario with headless WebKit. Its server drops HTTP requests during the outage because Playwright’s WebKit offline switch also blocks local blob reads. Chromium uses the browser offline switch. All runs write private file parts to PostgreSQL and test two concurrent requests for the last available bytes. All use a local Auth fixture and real PostgreSQL. The browser checks an interrupted three-part synthetic file, a lost save response, a duplicate label, two operators, a reviewer, low storage, rejection, replacement, sign-in expiry and version conflicts. To check the entry screen, serve dist/field on loopback and run the repository gate.
 
 ~~~sh
 node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths / --out qa-report/field

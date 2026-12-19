@@ -12,10 +12,11 @@ import { once } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import pg from "pg";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import worker from "../../field/worker.js";
 import { PART, newVisit } from "../../src/field/model.js";
 
+const useWebKit = process.argv.includes("--webkit");
 const dbUrl = process.env.FIELD_TEST_DB;
 assert.match(
   dbUrl || "",
@@ -26,6 +27,7 @@ const admin = new pg.Client(dbUrl);
 const people = { lin: randomUUID(), mei: randomUUID(), review: randomUUID(), unknown: randomUUID() };
 const sessions = new Map();
 const puts = [];
+let httpCut = false;
 let interrupt = false,
   dropReceipt = false;
 let url, browser, active, wrangler, persist;
@@ -89,6 +91,7 @@ function session(name) {
 }
 const server = createServer(async (req, res) => {
   try {
+    if (httpCut) return req.socket.destroy();
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const body = Buffer.concat(chunks);
@@ -210,7 +213,10 @@ async function scenario() {
   );
   const lin = await signIn("lin");
   const ctx = lin.context();
-  await ctx.setOffline(true);
+  // Playwright WebKit's offline switch also fails FileReader on in-memory blobs.
+  // Drop all HTTP requests at the loopback server during capture and reopen on WebKit.
+  if (useWebKit) httpCut = true;
+  else await ctx.setOffline(true);
   await button(lin, "New visit");
   for (const [name, value] of Object.entries({
     legal: "Pearl River Test Works",
@@ -240,14 +246,17 @@ async function scenario() {
   await checkView(lin, "products");
   await tab(lin, "Files");
   await lin.evaluate(() => {
-    navigator.storage.estimate = async () => ({ usage: 1, quota: 2 });
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: { estimate: async () => ({ usage: 1, quota: 2 }) },
+    });
   });
   await lin
     .locator("input[type=file]")
     .setInputFiles({ name: "oversize.pdf", mimeType: "application/pdf", buffer: Buffer.from("test") });
   await wait(lin, "Local storage unavailable");
   await lin.evaluate(() => {
-    delete navigator.storage.estimate;
+    delete navigator.storage;
   });
   await attach(lin, "certificate.pdf", Buffer.from("synthetic document"));
   await lin.getByLabel("Evidence type").selectOption("photo");
@@ -261,10 +270,15 @@ async function scenario() {
   await button(lin, "Sync draft");
   await wait(lin, "Queued");
   interrupt = true;
-  await ctx.setOffline(false);
+  if (useWebKit) {
+    await wait(lin, "Connection interrupted");
+    httpCut = false;
+    await button(lin, "Retry sync");
+  } else await ctx.setOffline(false);
   await wait(lin, "Connection interrupted");
   assert.equal(puts.length, 3);
-  await ctx.setOffline(true);
+  if (useWebKit) httpCut = true;
+  else await ctx.setOffline(true);
   await lin.close();
   const p = await ctx.newPage();
   active = p;
@@ -289,7 +303,8 @@ async function scenario() {
   const noNetworkEvent = await p.evaluate(() => navigator.onLine);
   interrupt = false;
   dropReceipt = true;
-  await ctx.setOffline(false);
+  if (useWebKit) httpCut = false;
+  else await ctx.setOffline(false);
   if (noNetworkEvent) await button(p, "Retry sync");
   await wait(p, "Connection interrupted");
   await button(p, "Retry sync");
@@ -441,7 +456,9 @@ try {
     url = "http://127.0.0.1:" + server.address().port;
     env.FIELD_SUPABASE_URL = url;
     if (process.argv.includes("--wrangler")) await startWrangler();
-    browser = await chromium.launch();
+    browser = useWebKit
+      ? await webkit.launch({ executablePath: webkit.executablePath() })
+      : await chromium.launch();
     await scenario();
   } catch (e) {
     if (active && !active.isClosed()) console.error((await active.locator("body").innerText()).slice(0, 550));
