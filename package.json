@@ -11,11 +11,14 @@
     "preview": "vite preview",
     "test:unit": "node --test scripts/qa/unit.test.mjs",
     "qa": "node scripts/qa/check.mjs",
-    "marks": "python3 scripts/gen-marks.py"
+    "marks": "python3 scripts/gen-marks.py",
+    "build:field": "node scripts/build-field.mjs",
+    "test:field": "npm run build:field && node scripts/qa/field.mjs"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
     "@hookform/resolvers": "^5.9.1",
+    "@noble/hashes": "1.8.0",
     "@radix-ui/react-accordion": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.6",
     "@radix-ui/react-aspect-ratio": "^1.1.2",

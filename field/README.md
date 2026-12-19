@@ -1,0 +1,80 @@
+# Lotwise Field rehearsal
+
+Run this staff-only app on its own staging origin. The storefront build, root Worker, catalogue, scheduled jobs and payments do not use it. There is no publication or live inventory action here. Use fictional companies and consented test media on assigned, locked devices.
+
+## Local checks
+
+From the repository root, run the following in order with Node 22.12+ or 24 and a disposable PostgreSQL 16 instance. Build the field bundle last because the storefront build clears dist.
+
+~~~sh
+npm ci
+npm run lint
+npm run test:unit
+npm run build
+npx playwright install chromium
+npm run build:field
+npx wrangler deploy --dry-run --config field/wrangler.jsonc
+~~~
+
+Only use a new test cluster listening on loopback with local trust, with no other users or data. The test creates and drops its own schema and roles. It refuses an existing field schema or Lotwise field roles. Keep the database port private. Set the port to your disposable instance.
+
+~~~sh
+export FIELD_TEST_DB=postgresql://postgres@127.0.0.1:55455/postgres
+npm run test:field
+node scripts/qa/field.mjs --wrangler
+~~~
+
+The first run uses an in-memory object store. The second starts Wrangler on loopback ports 8834 and 9231 with a temporary local R2 store. Both use a local Auth fixture, real PostgreSQL and Chromium. The browser checks an interrupted three-part synthetic file, a lost save response, a duplicate label, two operators, a reviewer, low storage, rejection, replacement, sign-in expiry and version conflicts. To check the entry screen, serve dist/field on loopback and run the repository gate.
+
+~~~sh
+node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths / --out qa-report/field
+~~~
+
+## Dedicated hosted staging
+
+1. Confirm the separate staging project, Worker, private R2 bucket, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh staging project only, apply the SQL under field/supabase/migrations in filename order. Check migration history first. Never replay the storefront schema or either seed dataset here.
+2. Create test identities in staging Auth without sending real email. Copy the Auth UUIDs into field.staff as operator and reviewer accounts. Use distinct people and codes. Example placeholders follow. Use a third identity for the second operator.
+
+~~~sql
+insert into field.staff(id,code,role) values
+  ('<first-auth-uuid>', 'FIELD-A', 'operator'),
+  ('<second-auth-uuid>', 'FIELD-B', 'operator'),
+  ('<review-auth-uuid>', 'REVIEW-A', 'reviewer');
+~~~
+
+3. The migrations create a disabled database login. From a trusted psql session as the project owner against staging, run the password prompt below, then enable login. Use a generated password in a password manager. Keep credentials out of source control, logs and chat.
+
+~~~text
+\password lotwise_field_worker
+ALTER ROLE lotwise_field_worker LOGIN;
+~~~
+
+4. Use a new Worker named lotwise-field-staging and a dedicated private R2 bucket of the same name. Keep public development URLs and custom domains for the bucket disabled. Confirm account costs before enabling any billable service. Bind FIELD_MEDIA to that bucket, as specified in field/wrangler.jsonc. Configure only this Worker. No production routes, cron triggers, live email or payment credentials.
+
+| Worker setting | Value |
+| --- | --- |
+| FIELD_MODE | staging |
+| FIELD_SUPABASE_URL | Dedicated staging project URL, with no trailing slash |
+| FIELD_PUBLISHABLE_KEY | Staging Auth publishable key beginning with sb_publishable_ |
+| FIELD_DATABASE_URL | Secret containing the staging Supavisor connection URI with username lotwise_field_worker.PROJECT_REF and its own percent-encoded password. Keep the host and port from the staging Connect panel. Omit query parameters. TLS verification is enabled in the Worker. |
+
+Only the URL and publishable key reach the client. Test with an isolated mail destination. Provision the Worker from the reviewed branch using build command npm ci && npm run build:field and the explicit configuration below. Never use the root Wrangler configuration for this app. Keep dashboard settings when publishing.
+
+~~~sh
+npx wrangler deploy --config field/wrangler.jsonc --keep-vars
+~~~
+
+Confirm the Worker version, project reference, R2 binding and absence of scheduled triggers. Check that /api/config works, /api/visits returns 401 without a session and unlisted users get 403. A missing binding should give a setup error. Check actual permission boundaries before importing any real data. For rollback, disable the field route or restore the last known good field Worker version. Disable the dedicated database login if needed. Preserve all database records, local drafts and objects. Test backup restoration on a separate project before any live migration.
+
+## Rehearsal on the trip equipment
+
+- Sign in online with the assigned operator and wait for Offline ready. Start in the browser or installed app you will use throughout. Reopen offline. Create one candidate, two categories, three distinct products and three tags. Each product currently has one candidate unit. A C-number identifies a visit candidate, not a deduplicated legal supplier. P-numbers identify product records. Keep the UUIDs for cross-checks. Relabelling keeps the previous tag reserved.
+- Select a phone photo, a document and a DJI clip transferred through Files. Classify and link each. Keep originals. Wait until copying finishes before closing. The current per-file limit is 2 GiB. Check local free space, camera model and file format. Test larger media separately before relying on the workflow.
+- Use Sync draft to share with a second operator by code. Use Submit for review when ready. Reconnect in the foreground. Interrupt a large upload, force-close, reopen offline, then reconnect and retry twice. Check counts and hashes. Upload progress is recovered from the last acknowledged 4 MiB part. Keep the original through review and compare with the original camera checksum.
+- Have the second operator add evidence and make an overlapping edit. Inspect the server version before choosing which copy to keep. There is no automatic merge. Copy any conflicting work you want to retain before choosing Use server copy.
+- On another device, verify and download each file. Confirm byte counts and SHA-256, play the entire clip and check content and permissions. Return a document with a reason. Confirm an unrelated account has no access. Replace the file, submit and independently review again. The same rejected bytes cannot be submitted under another filename. Acceptance is private.
+- Record device, iOS version, app mode, network, tested version, free space, officer IDs, visit and file IDs, elapsed time, failures, reviewer and outcome. Repeat on mobile data and on mainland China networks. Test sign-in expiry and low storage. Keep a separate field record until all tests pass.
+
+## Known limits
+
+Drafts and file parts live in browser storage and can be evicted or accessed by someone with the unlocked device. Signing out does not erase them. Use one assigned profile per device and keep a separate secure backup. Reconnect to sign out. Clear confirmed file copies only after review. Removed or interrupted files may leave local parts or private objects for later reconciliation. There is no automatic retention policy yet. Review downloads can consume significant memory on a phone. Use a desktop for large-file review until device limits are measured. The test fixture provides no evidence of actual iOS, DJI, mainland connectivity, hosted email, backup recovery or live Auth performance.

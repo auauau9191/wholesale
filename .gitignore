@@ -34,3 +34,5 @@ base44/.app.jsonc
 # QA output
 qa-report/
 .lighthouseci/
+
+**/supabase/.temp/

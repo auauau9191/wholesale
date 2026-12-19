@@ -1,0 +1,46 @@
+export const statuses = {
+  draft: ["Draft", "Taslak"],
+  submitted: ["Awaiting review", "İnceleme bekliyor"],
+  returned: ["Returned", "İade edildi"],
+  accepted: ["Accepted privately", "Özel olarak onaylandı"],
+  save: ["Saved", "Kaydedildi"],
+  submit: ["Submitted", "Gönderildi"],
+  return: ["Returned", "İade edildi"],
+  accept: ["Accepted", "Onaylandı"],
+};
+export const errors = {
+  setup: [
+    "Staging is not configured. Check the Worker bindings.",
+    "Test ortamı hazır değil. Worker ayarlarını kontrol edin.",
+  ],
+  session: [
+    "Sign in again to sync. Your saved drafts stay on this device.",
+    "Eşitlemek için tekrar giriş yapın. Kayıtlı taslaklar cihazda kalır.",
+  ],
+  denied: ["This account has no access to this action.", "Bu hesabın bu işlem için yetkisi yok."],
+  retry: ["Connection interrupted. Reconnect and retry.", "Bağlantı kesildi. Bağlanıp tekrar deneyin."],
+  conflict: [
+    "Someone else saved changes. Your local copy is separate. Compare it with the server before replacing it.",
+    "Başka biri değişiklik kaydetti. Yerel kopyayı değiştirmeden önce sunucuyla karşılaştırın.",
+  ],
+  tag: [
+    "This sample tag is already in use. Check the physical label.",
+    "Bu numune etiketi kullanımda. Fiziksel etiketi kontrol edin.",
+  ],
+  invalid: [
+    "Check required fields, dates, whole numbers and tag format.",
+    "Zorunlu alanları, tarihleri, tam sayıları ve etiketleri kontrol edin.",
+  ],
+  partner: ["Enter another active operator’s code.", "Başka bir aktif görevlinin kodunu girin."],
+  duplicate: ["This file is already attached.", "Dosya zaten eklendi."],
+  storage: [
+    "Local storage unavailable or full. Keep the originals and free up space.",
+    "Depolama alanı yetersiz. Orijinalleri saklayın ve yer açın.",
+  ],
+  integrity: [
+    "File verification failed. Keep the original and check the copy.",
+    "Dosya doğrulanamadı. Orijinali saklayın ve kopyayı kontrol edin.",
+  ],
+  size: ["Choose a non-empty file up to 2 GiB.", "En fazla 2 GiB boyutunda, boş olmayan bir dosya seçin."],
+  replace: ["Replace the rejected evidence before approval.", "Onaydan önce reddedilen dosyayı değiştirin."],
+};
