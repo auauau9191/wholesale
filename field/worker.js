@@ -6,29 +6,25 @@ import { visitRequest } from "./visits.js";
 function config(env) {
   const url = env.FIELD_SUPABASE_URL;
   const key = env.FIELD_PUBLISHABLE_KEY;
+  const local =
+    /^http:\/\/127\.0\.0\.1:\d+$/.test(url) &&
+    /^postgresql:\/\/lotwise_field_worker@127\.0\.0\.1:\d+\/postgres$/.test(env.FIELD_DATABASE_URL);
+  const remote = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && env.FIELD_DB?.connectionString;
   check(
     env.FIELD_MODE === "staging" &&
       env.FIELD_STORAGE === "capped-postgres" &&
-      env.FIELD_DATABASE_URL &&
+      (local || remote) &&
       /^sb_publishable_[\w-]+$/.test(key),
     503,
     "setup",
   );
-  const db = new URL(env.FIELD_DATABASE_URL);
-  const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co$/.exec(url)?.[1];
-  const local = /^http:\/\/127\.0\.0\.1:\d+$/.test(url) && db.hostname === "127.0.0.1";
-  const remote =
-    ref &&
-    ((db.hostname === "db." + ref + ".supabase.co" && db.username === "lotwise_field_worker") ||
-      (db.hostname.endsWith(".pooler.supabase.com") && db.username === "lotwise_field_worker." + ref));
-  check(local || (remote && !db.search), 503, "setup");
   return { url, key, local };
 }
 
 function database(env, local) {
+  // Hosted connections use the managed binding. Its origin requires verify-full.
   return new pg.Client({
-    connectionString: env.FIELD_DATABASE_URL,
-    ssl: local ? false : { rejectUnauthorized: true },
+    connectionString: local ? env.FIELD_DATABASE_URL : env.FIELD_DB.connectionString,
     connectionTimeoutMillis: 8000,
   });
 }

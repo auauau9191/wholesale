@@ -43,7 +43,7 @@ insert into field.staff(id,code,role) values
   ('<review-auth-uuid>', 'REVIEW-A', 'reviewer');
 ~~~
 
-3. The first four migrations leave the scoped database login disabled. The final staging-only provisioning migration creates a random password inside PostgreSQL and stores it in Vault. Provision only the FIELD_DATABASE_URL secret on this Worker through a trusted secret handoff. Use the staging transaction pooler host shown in Connect. Keep credentials out of source control, logs and chat.
+3. The first four migrations leave the scoped database login disabled. The final staging-only provisioning migration creates a random password inside PostgreSQL and stores it in Vault. Configure a staging-only Hyperdrive origin using the direct Supabase host on port 5432, database postgres and user lotwise_field_worker. Use the restricted password through a trusted secret handoff. Set the origin limit to five, disable caching and require verify-full with the official Supabase CA. Keep the original app credentials separate. Keep credentials out of source control, logs and chat.
 
 4. Use a new Worker named lotwise-field-staging with the capped PostgreSQL configuration. R2 stays disabled. Configure only this Worker. No production routes, cron triggers, live email or payment credentials.
 
@@ -53,12 +53,14 @@ insert into field.staff(id,code,role) values
 | FIELD_STORAGE | capped-postgres |
 | FIELD_SUPABASE_URL | Dedicated staging project URL, with no trailing slash |
 | FIELD_PUBLISHABLE_KEY | Staging Auth publishable key beginning with sb_publishable_ |
-| FIELD_DATABASE_URL | Secret containing the staging Supavisor connection URI with username lotwise_field_worker.PROJECT_REF and its own percent-encoded password. Keep the host and port from the staging Connect panel. Omit query parameters. TLS verification is enabled in the Worker. |
+| FIELD_DB | Staging Hyperdrive binding. The build takes its ID from FIELD_HYPERDRIVE_ID. No database URL or password goes into the deployed Worker. |
 
-Only the URL and publishable key reach the client. For initial commissioning only, FIELD_VERIFY=1 checks the restricted role, budget table and Auth health on the configuration request. Remove this temporary setting after a successful check so ordinary app starts make no unauthenticated database queries. Test with an isolated mail destination. Provision the Worker from the reviewed branch using build command npm ci && npm run build:field and the explicit configuration below. Never use the root Wrangler configuration for this app. Keep dashboard settings when publishing.
+Only the URL and publishable key reach the client. For initial commissioning only, FIELD_VERIFY=1 checks the restricted role, budget table and Auth health on the configuration request. Remove this temporary setting after a successful check so ordinary app starts make no unauthenticated database queries. Test with an isolated mail destination. Build from the reviewed branch with npm ci and npm run build:field. Set FIELD_HYPERDRIVE_ID, FIELD_SUPABASE_URL and FIELD_PUBLISHABLE_KEY in the trusted build environment. The preparation step creates a local, ignored configuration for the dedicated Worker. Verify the binding and URL both correspond to the isolated staging project before deployment. The root configuration targets the storefront.
 
 ~~~sh
-npx wrangler deploy --config field/wrangler.jsonc --keep-vars
+node scripts/prepare-field.mjs
+npx wrangler deploy --config field/wrangler.staging.jsonc --dry-run --minify
+npx wrangler deploy --config field/wrangler.staging.jsonc --minify
 ~~~
 
 Confirm the Worker version, project reference, media limit and absence of scheduled triggers. Check that /api/config works, /api/visits returns 401 without a session and unlisted users get 403. A missing binding should give a setup error. Check actual permission boundaries before importing any real data. For rollback, disable the field route or restore the last known good field Worker version. Disable the dedicated database login if needed. Preserve all database records, local drafts and objects. Test backup restoration on a separate project before any live migration.

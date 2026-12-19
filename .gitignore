@@ -36,3 +36,5 @@ qa-report/
 .lighthouseci/
 
 **/supabase/.temp/
+
+/field/wrangler.staging.jsonc
