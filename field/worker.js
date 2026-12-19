@@ -25,21 +25,51 @@ function config(env) {
   return { url, key, local };
 }
 
+function database(env, local) {
+  return new pg.Client({
+    connectionString: env.FIELD_DATABASE_URL,
+    ssl: local ? false : { rejectUnauthorized: true },
+    connectionTimeoutMillis: 8000,
+  });
+}
+
 async function handler(request, env) {
   const path = new URL(request.url).pathname;
   if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
   const { url, key, local } = config(env);
-  if (path === "/api/config" && request.method === "GET") return reply({ url, key });
+  if (path === "/api/config" && request.method === "GET") {
+    // Temporary launch check. Exposes no records or connection details.
+    if (env.FIELD_VERIFY === "1") {
+      const db = database(env, local);
+      try {
+        await db.connect();
+        const ready = await db.query(
+          "select 1 from field.media_budget where singleton and current_user = 'lotwise_field_worker'",
+        );
+        check(ready.rowCount === 1, 503, "setup");
+      } catch (error) {
+        const message = error.message || "";
+        if (/tenant|user not found/i.test(message)) return reply({ error: "routing" }, 503);
+        if (/certificat|ssl|tls/i.test(message)) return reply({ error: "tls" }, 503);
+        if (/authentication/i.test(message)) return reply({ error: "login" }, 503);
+        if (/timeout|timed out/i.test(message)) return reply({ error: "timeout" }, 503);
+        if (/connect|network|closed|terminated|address/i.test(message))
+          return reply({ error: "transport" }, 503);
+        throw error;
+      } finally {
+        await db.end();
+      }
+      const auth = await fetch(url + "/auth/v1/health", { headers: { apikey: key } });
+      check(auth.ok, 503, "auth-unavailable");
+    }
+    return reply({ url, key });
+  }
   const authorization = request.headers.get("authorization");
   check(/^Bearer \S+$/i.test(authorization), 401, "session");
   const user = await fetch(url + "/auth/v1/user", { headers: { apikey: key, authorization } });
   check(user.ok, user.status >= 500 ? 503 : 401, user.status >= 500 ? "retry" : "session");
   const id = z.uuid().parse((await user.json()).id);
-  const db = new pg.Client({
-    connectionString: env.FIELD_DATABASE_URL,
-    ssl: local ? false : { rejectUnauthorized: true },
-    connectionTimeoutMillis: 8000,
-  });
+  const db = database(env, local);
   try {
     await db.connect();
     const staff = (await db.query("select id,code,role from field.staff where active and id=$1", [id]))

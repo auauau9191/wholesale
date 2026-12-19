@@ -16,7 +16,7 @@ npm run build:field
 npx wrangler deploy --dry-run --config field/wrangler.jsonc
 ~~~
 
-Only use a new test cluster listening on loopback with local trust, with no other users or data. The test creates and drops its own schema and roles. It refuses an existing field schema or Lotwise field roles. Keep the database port private. Set the port to your disposable instance.
+Only use a new test cluster listening on loopback with local trust, with no other users or data. The test creates and drops its own schema and roles. It skips hosted Vault provisioning and enables only a disposable loopback login. It refuses an existing field schema or Lotwise field roles. Keep the database port private. Set the port to your disposable instance.
 
 ~~~sh
 export FIELD_TEST_DB=postgresql://postgres@127.0.0.1:55455/postgres
@@ -33,7 +33,7 @@ node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths / --out qa-report
 
 ## Dedicated hosted staging
 
-1. Confirm the separate staging project, Worker, private media tables, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh staging project only, apply the SQL under field/supabase/migrations in filename order. Check migration history first. Never replay the storefront schema or either seed dataset here.
+1. Confirm the separate staging project, Worker, private media tables, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh, empty Supabase staging project with Vault enabled, apply the SQL under field/supabase/migrations in filename order. Stop before the final provisioning migration if the dedicated service login has not been approved. Check migration history first. Never replay the storefront schema or either seed dataset here.
 2. Create test identities in staging Auth without sending real email. Copy the Auth UUIDs into field.staff as operator and reviewer accounts. Use distinct people and codes. Example placeholders follow. Use a third identity for the second operator.
 
 ~~~sql
@@ -43,12 +43,7 @@ insert into field.staff(id,code,role) values
   ('<review-auth-uuid>', 'REVIEW-A', 'reviewer');
 ~~~
 
-3. The migrations create a disabled database login. From a trusted psql session as the project owner against staging, run the password prompt below, then enable login. Use a generated password in a password manager. Keep credentials out of source control, logs and chat.
-
-~~~text
-\password lotwise_field_worker
-ALTER ROLE lotwise_field_worker LOGIN;
-~~~
+3. The first four migrations leave the scoped database login disabled. The final staging-only provisioning migration creates a random password inside PostgreSQL and stores it in Vault. Provision only the FIELD_DATABASE_URL secret on this Worker through a trusted secret handoff. Use the staging transaction pooler host shown in Connect. Keep credentials out of source control, logs and chat.
 
 4. Use a new Worker named lotwise-field-staging with the capped PostgreSQL configuration. R2 stays disabled. Configure only this Worker. No production routes, cron triggers, live email or payment credentials.
 
@@ -60,7 +55,7 @@ ALTER ROLE lotwise_field_worker LOGIN;
 | FIELD_PUBLISHABLE_KEY | Staging Auth publishable key beginning with sb_publishable_ |
 | FIELD_DATABASE_URL | Secret containing the staging Supavisor connection URI with username lotwise_field_worker.PROJECT_REF and its own percent-encoded password. Keep the host and port from the staging Connect panel. Omit query parameters. TLS verification is enabled in the Worker. |
 
-Only the URL and publishable key reach the client. Test with an isolated mail destination. Provision the Worker from the reviewed branch using build command npm ci && npm run build:field and the explicit configuration below. Never use the root Wrangler configuration for this app. Keep dashboard settings when publishing.
+Only the URL and publishable key reach the client. For initial commissioning only, FIELD_VERIFY=1 checks the restricted role, budget table and Auth health on the configuration request. Remove this temporary setting after a successful check so ordinary app starts make no unauthenticated database queries. Test with an isolated mail destination. Provision the Worker from the reviewed branch using build command npm ci && npm run build:field and the explicit configuration below. Never use the root Wrangler configuration for this app. Keep dashboard settings when publishing.
 
 ~~~sh
 npx wrangler deploy --config field/wrangler.jsonc --keep-vars

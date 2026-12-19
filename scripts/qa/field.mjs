@@ -67,6 +67,7 @@ async function startWrangler() {
 }
 const env = {
   FIELD_MODE: "staging",
+  FIELD_VERIFY: "1",
   FIELD_PUBLISHABLE_KEY: "sb_publishable_fixture",
   FIELD_DATABASE_URL: dbUrl.replace("postgres@", "lotwise_field_worker@"),
   FIELD_STORAGE: "capped-postgres",
@@ -100,6 +101,7 @@ const server = createServer(async (req, res) => {
       res.end(JSON.stringify(data));
     };
     const path = req.url.split("?")[0];
+    if (path === "/auth/v1/health") return send({ ok: true });
     if (path === "/auth/v1/token") return send(session(JSON.parse(body).email.split("@")[0]));
     if (path === "/auth/v1/user") {
       const id = sessions.get(req.headers.authorization?.split(" ")[1]);
@@ -440,7 +442,11 @@ try {
   assert.equal(exists.rowCount, 0, "Use an empty test cluster");
   await admin.query("begin");
   const root = "field/supabase/migrations/";
-  for (const f of readdirSync(root).sort()) await admin.query(readFileSync(root + f, "utf8"));
+  for (const f of readdirSync(root).sort()) {
+    // Hosted credential creation uses Supabase Vault and is never part of local QA.
+    if (f.endsWith("_provision_staging_worker_login.sql")) continue;
+    await admin.query(readFileSync(root + f, "utf8"));
+  }
   await admin.query("alter role lotwise_field_worker login");
   for (const name of ["lin", "mei", "review"])
     await admin.query("insert into field.staff(id,code,role) values($1,$2,$3)", [
