@@ -1,4 +1,4 @@
-import { CHECKS } from "./supplier-rules.js";
+import { recordedChecks, hasSignedEvidence } from "./catalogueEvidence.server.js";
 import { memberOrders } from "./memberOrders.server.js";
 import { calendarDate as date } from "./memberDates.js";
 import { catalogueRows } from "../services/cataloguePages.js";
@@ -6,15 +6,6 @@ import { fail, today } from "./samples.server.js";
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const positive = (value) => (Number.isSafeInteger(value) && value > 0 ? value : null);
-
-function hasDocument(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && url.pathname !== "/";
-  } catch {
-    return false;
-  }
-}
 
 // A business identifier can occur in more than one legacy row. Never pick
 // the first match, or resurrect an ambiguous key on the third occurrence.
@@ -26,17 +17,6 @@ function unique(rows, key) {
   }
   return result;
 }
-// Accept only known checklist wording. Imported rows predate the current
-// console checklist. Never return arbitrary free text or private video URLs.
-const visitChecks = [
-  ...CHECKS,
-  "Business licence matches the factory name",
-  "Export records for the last 2 years",
-  "Production lines seen running",
-  "QC bench with written checks",
-  "Packing area and carton marks",
-  "Owner interviewed on camera",
-];
 const plans = new Map([
   ["starter_quarter", "Starter quarter"],
   ["monthly", "Monthly"],
@@ -46,14 +26,7 @@ const plans = new Map([
 const specKey = (id, revision) => JSON.stringify([id, revision]);
 
 function specification(row, day) {
-  if (
-    !row ||
-    row.status !== "signed" ||
-    !date(row.signed_date) ||
-    row.signed_date > day ||
-    !hasDocument(row.document_url)
-  )
-    return null;
+  if (!hasSignedEvidence(row, day)) return null;
   return {
     signed: row.signed_date,
     materials: text(row.materials),
@@ -161,10 +134,7 @@ export async function memberPreview(db, day = today(), section = "catalogue") {
         type,
         visit,
         filmed: visit && film && film >= visit && film <= day ? film : null,
-        checks:
-          visit && Array.isArray(supplier.checks_passed)
-            ? visitChecks.filter((check) => supplier.checks_passed.includes(check))
-            : [],
+        checks: recordedChecks(supplier, day),
       });
     }
     products.set(id, {

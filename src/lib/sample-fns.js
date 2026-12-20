@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { memberRecord } from "@/lib/backend/browserPolicy.server";
 import { toItems } from "@/services/paging";
 import {
   checkEligibility,
@@ -79,7 +80,7 @@ export const requestSample = createServerFn({ method: "POST" })
       }
     }
 
-    return request;
+    return memberRecord("SampleRequest", request);
   });
 
 /** Owner only, once, after delivery. A reject with a reason earns one swap in that category. */
@@ -131,7 +132,7 @@ export const recordDecision = createServerFn({ method: "POST" })
       }
     }
 
-    return { request: updated, category_code: product?.category_code ?? null };
+    return { request: memberRecord("SampleRequest", updated), category_code: product?.category_code ?? null };
   });
 
 /** The member's samples page: current sample, history, credits and the explainer numbers. */

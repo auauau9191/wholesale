@@ -105,7 +105,7 @@ try {
     if (preview) identity = await preparePreview(db, records, user);
     else
       await db.query(
-        "create table public.app_settings(id int,created_date date); create table public.product(id int,created_date date,product_id text)",
+        "create table public.app_settings(id int,created_date date); create table public.product(id int,created_date date,product_id text,status text)",
       );
   } finally {
     await db.end();

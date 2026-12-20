@@ -15,7 +15,6 @@ import {
   getCategory,
   getLiveSupplier,
   getProduct,
-  listSpecRevisions,
 } from "@/services/catalogService";
 import { fetchEligibility, listUnitsForProduct, submitSampleRequest } from "@/services/sampleService";
 import { freeToSend } from "@/lib/shelf";
@@ -51,12 +50,6 @@ function ProductPage() {
     queryKey: ["supplier", product?.supplier_code],
     queryFn: () => getLiveSupplier(product.supplier_code),
     enabled: Boolean(product?.supplier_code),
-  });
-
-  const { data: revisions = [] } = useQuery({
-    queryKey: ["spec-revisions", id],
-    queryFn: () => listSpecRevisions(id),
-    enabled: Boolean(id),
   });
 
   const { data: units = [] } = useQuery({
@@ -108,12 +101,11 @@ function ProductPage() {
   const qty = quantity ?? product.moq ?? 1;
   const freeUnits = freeToSend(units);
 
-  const signedRevision =
-    revisions.find((revision) => revision.revision === product.current_spec_revision) ??
-    revisions.find((revision) => revision.status === "signed");
-
+  const signature = product.spec_signed_on
+    ? `signed ${formatDate(product.spec_signed_on)}`
+    : "signature unconfirmed";
   const specChip = product.current_spec_revision
-    ? `spec ${product.current_spec_revision}${signedRevision?.signed_date ? ` · signed ${formatDate(signedRevision.signed_date)}` : " · signed"}`
+    ? `spec ${product.current_spec_revision} · ${signature}`
     : null;
 
   const inCompare = compare.has(product.product_id);

@@ -1,9 +1,9 @@
+import { memberRecord } from "./backend/browserPolicy.server.js";
 import { toItems } from "@/services/paging";
 import { orderCost } from "@/services/pricing";
 import { fail, loadSettings } from "@/lib/samples.server";
 
 export const QTY_STEP = 500;
-const ADMIN_FIELDS = ["commission_rate", "commission_aud", "supplier_payout_total_aud"];
 
 export const first = async (promise) => toItems(await promise)[0] ?? null;
 
@@ -15,9 +15,7 @@ export const loadSupplier = (db, code) =>
 
 /** Members never see what the supplier pays us. */
 export function forMember(order) {
-  const copy = { ...order };
-  for (const field of ADMIN_FIELDS) delete copy[field];
-  return copy;
+  return memberRecord("Order", order);
 }
 
 export function defaultQuantity(product) {

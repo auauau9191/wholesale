@@ -1,3 +1,4 @@
+import { memberRecord } from "@/lib/backend/browserPolicy.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -58,7 +59,7 @@ export const registerMember = createServerFn({ method: "POST" })
     if (sameMobile.length) flags.push("Mobile already registered");
     if (sameAddress.length) flags.push("Address already registered");
 
-    return db.entities.MemberProfile.create({
+    const created = await db.entities.MemberProfile.create({
       user_email: email,
       business_name: data.business_name,
       abn,
@@ -74,6 +75,7 @@ export const registerMember = createServerFn({ method: "POST" })
       fraud_flags: flags,
       is_demo: false,
     });
+    return memberRecord("MemberProfile", created);
   });
 
 /**

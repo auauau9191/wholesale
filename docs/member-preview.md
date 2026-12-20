@@ -32,11 +32,11 @@ Products need a unique live code, a live category and a live supplier listing th
 
 Counts require a unique unit tag across stock states, an explicit non-master in stock, a dated matching QC result, a current matching revision and listed colour, and an active Brisbane or Sydney hub. A missing evidence field may make these totals lower than those in the current app. Verify legacy data before publishing any claims.
 
-The response omits supplier contacts, fees, transfer details, private notes, links to evidence, shelf locations and unit tags. This filtering applies only to this endpoint. The older generic entity API and current product page require their own review before launch. Ordinary sign-in can still provision the app's user record through the existing auth middleware.
+The response omits supplier contacts, fees, transfer details, private notes, links to evidence, shelf locations and unit tags. The [Phase 6 checks](launch-hardening.md) also cover the older generic entity API and product page. The preview has a smaller field set. For example, an existing order detail can show a buyer their own approved sample number and totals. Ordinary sign-in can still provision the app's user record through the auth middleware.
 
 ## Local verification
 
-Use installed project dependencies, Chromium for Playwright and a disposable local PostgreSQL cluster. Run from the repository root with no hosted overrides.
+Use `npm run test:release -- --members` for an automatic local database and both browser suites. See [release checks](launch-hardening.md) for prerequisites. To run the original harnesses separately, use installed dependencies, Chromium for Playwright and a disposable local PostgreSQL cluster. Run from the repository root with no hosted overrides.
 
 ```sh
 npm run lint
@@ -48,7 +48,7 @@ node scripts/qa/expansion-member.mjs
 
 Replace the example port with the disposable cluster's port. The browser harness accepts only a loopback test URL in this form. It creates and drops a randomly named database, creates tables from the repository schema, supplies a loopback identity provider and starts the built Worker locally. The preview checks exercise real scoped reads with synthetic data. The last command exercises the previous member screens with their original fixtures and verifies the new endpoint is disabled by default.
 
-The interactive run covers 40 categories, 120 suppliers, 360 products, 114 orders for one buyer, both hubs and nine views. It checks identity isolation, final-page records, duplicate and mismatched shipment references, the raw staff access restriction, comparison, the shortlist, account updates and failure recovery. It replays rendered HTML through `scripts/qa/check.mjs` for layout, links, reduced motion and accessibility checks. Results and screenshots stay in ignored `qa-report/gate-member-preview/` and `qa-report/gate-member-expansion/`.
+The interactive run covers 40 categories, 120 suppliers, 360 products, 114 orders for one buyer, both hubs, nine preview views and two existing product page states. It checks identity isolation, final-page records, duplicate and mismatched shipment references, the raw staff access restriction, comparison, the shortlist, account updates and failure recovery. It replays rendered HTML through `scripts/qa/check.mjs` for layout, links, reduced motion and accessibility checks. Results and screenshots stay in ignored `qa-report/gate-member-preview/` and `qa-report/gate-member-expansion/`.
 
 ## Release boundary
 

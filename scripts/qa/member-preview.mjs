@@ -1,3 +1,4 @@
+import { accessFixture, publicExample, verifyAccess } from "./launch-access.mjs";
 import { seedOrders, verifyOrders, exerciseOrders } from "./member-orders.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -31,6 +32,7 @@ export async function preparePreview(db, records, user) {
   await insert("MemberProfile", [
     { ...records.MemberProfile[0], payment_status: "settled", plan: "annual", phone: "PRIVATE" },
   ]);
+  await insert("AppSettings", [{ id: "test-settings", is_demo: false }]);
   await insert("Category", records.Category);
   await insert("Hub", records.Hub);
   await insert(
@@ -77,6 +79,13 @@ export async function preparePreview(db, records, user) {
       packaging: "Individual carton",
     },
     {
+      product_id: "P2",
+      status: "signed",
+      revision: "R1",
+      signed_date: "2025-04-02",
+      document_url: "https://example.test/old.pdf",
+    },
+    {
       product_id: "P360",
       status: "signed",
       revision: "R2",
@@ -111,8 +120,11 @@ export async function preparePreview(db, records, user) {
     { request_no: "OTHER-USER", user_email: "other@example.test", product_id: "P1", status: "requested" },
   ]);
   await seedOrders(insert, user);
+  await publicExample(insert);
+  const actors = await accessFixture(db, user);
   const identity = createServer((req, res) => {
-    if (req.url !== "/auth/v1/user" || req.headers.authorization !== "Bearer local-test") {
+    const actor = actors.get(req.headers.authorization);
+    if (req.url !== "/auth/v1/user" || !actor) {
       res.writeHead(401);
       return res.end();
     }
@@ -121,7 +133,7 @@ export async function preparePreview(db, records, user) {
       return res.end();
     }
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ id: "auth-test", email: user.email }));
+    res.end(JSON.stringify(actor));
   });
   identity.listen(0, "127.0.0.1");
   await once(identity, "listening");
@@ -144,6 +156,15 @@ export async function exercisePreview(page, origin, capture, identity) {
   assert.doesNotMatch(JSON.stringify(result), /OTHER-USER|UNIT-|PRIVATE|Private staff notes|example.test/);
   assert.ok(!("orders" in result));
   await verifyOrders(api);
+  await verifyAccess(origin);
+  await page.goto(origin + "/product?id=P1");
+  await page.getByText(/^spec R2 · signed /).waitFor();
+  await page.getByText("Brushed steel milk jug", { exact: true }).first().waitFor();
+  await capture("product");
+  await page.goto(origin + "/product?id=P2");
+  await page.getByText("spec R2 · signature unconfirmed", { exact: true }).waitFor();
+  await capture("unconfirmed");
+  console.log("PASS Current signature and older signed revision on the existing member product page");
   const writes = [];
   page.on("request", (r) => {
     if (r.method() !== "GET" && !(r.url() === origin + "/api/db" && r.postDataJSON().op === "me"))

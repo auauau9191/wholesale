@@ -3,6 +3,7 @@
 import { env as workerEnv } from "cloudflare:workers";
 import { createConnection, entityApi, ENTITIES, httpError } from "@/lib/backend/db.server";
 import { matches, reduceRule, toQuery, USER_RULES } from "@/lib/backend/rules";
+import { userRecord } from "@/lib/backend/accountIdentity.server";
 import { memberFreight } from "@/lib/backend/memberFreight.server";
 import { sendEmail } from "@/lib/backend/email.server";
 
@@ -22,15 +23,15 @@ const adminEmails = () =>
 const PROTECTED_USER_FIELDS = ["role", "email", "id", "auth_id"];
 
 function entitiesProxy(make) {
-  const cache = {};
+  const cache = Object.create(null);
   return new Proxy(
     {},
     {
       get: (_, name) => {
-        if (typeof name !== "string" || !ENTITIES[name]) return undefined;
+        if (typeof name !== "string" || !Object.hasOwn(ENTITIES, name)) return undefined;
         return (cache[name] ??= make(name));
       },
-      has: (_, name) => Boolean(ENTITIES[name]),
+      has: (_, name) => Object.hasOwn(ENTITIES, name),
       ownKeys: () => Object.keys(ENTITIES),
       getOwnPropertyDescriptor: (_, name) => (ENTITIES[name] ? { enumerable: true, configurable: true } : undefined),
     },
@@ -47,27 +48,6 @@ async function verifyToken(token) {
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw httpError(`Sign-in service error (${response.status})`, 503);
   return response.json();
-}
-
-/** The app's own record of a signed-in person, made on their first visit and linked by email. */
-async function userRecord(service, authUser) {
-  const Users = service.entities.User;
-  const email = String(authUser.email ?? "").toLowerCase();
-  let [record] = await Users.filter({ auth_id: authUser.id }, undefined, 1);
-  if (!record && email) {
-    [record] = await Users.filter({ email }, undefined, 1);
-    if (record) record = await Users.update(record.id, { auth_id: authUser.id });
-  }
-  if (!record) {
-    record = await Users.create({
-      email,
-      auth_id: authUser.id,
-      full_name: authUser.user_metadata?.full_name ?? authUser.user_metadata?.name ?? null,
-      role: "user",
-    });
-  }
-  if (adminEmails().includes(email) && record.role !== "admin") record = await Users.update(record.id, { role: "admin" });
-  return record;
 }
 
 function scopeFor(name, user) {
@@ -139,7 +119,7 @@ export function createClientFromRequest(request) {
       if (!token) throw httpError("Not signed in", 401);
       const authUser = await verifyToken(token);
       if (!authUser?.id) throw httpError("Your session has ended. Please sign in again.", 401);
-      return userRecord(service, authUser);
+      return userRecord(service, authUser, adminEmails());
     })());
   const meOrNull = () => me().catch((error) => (error.status === 401 ? null : Promise.reject(error)));
 

@@ -1,3 +1,5 @@
+import { showcase } from "./publicCatalogue.server.js";
+import { today } from "./samples.server.js";
 import { createServerFn } from "@tanstack/react-start";
 import { toItems } from "@/services/paging";
 import { landedLines, orderLines, SHEET_QUANTITIES } from "@/lib/landedSheet";
@@ -19,11 +21,6 @@ const EMPTY = {
 };
 
 /**
- * Everything the public landing page shows, in one read: the example product,
- * its supplier and spec, the shelf unit on its tag, and the figures derived
- * from AppSettings. Only public fields leave this function.
- */
-/**
  * The plan prices the public join page quotes. Three numbers, nothing else:
  * AppSettings itself stays shut behind a membership.
  */
@@ -42,54 +39,10 @@ export const getLandingData = createServerFn({ method: "GET" }).handler(async ({
   // A showcase for signed-out visitors: a deliberate public read, mapped field
   // by field below, so it runs with the service role rather than a member's.
   const db = context.getBase44().asServiceRole;
-  const [settingsPage, productPage] = await Promise.all([
-    db.entities.AppSettings.list({ limit: 1 }),
-    db.entities.Product.filter({ product_id: SHOWCASE_PRODUCT_ID }, { limit: 1 }),
-  ]);
-  const settings = toItems(settingsPage)[0] ?? null;
-  const product = toItems(productPage)[0] ?? null;
-  if (!settings || !product) return EMPTY;
-
-  const [supplierPage, categoryPage, specPage, unitPage, categoryListPage, productListPage, supplierListPage] =
-    await Promise.all([
-      db.entities.Supplier.filter({ supplier_code: product.supplier_code }, { limit: 1 }),
-      db.entities.Category.filter({ code: product.category_code }, { limit: 1 }),
-      db.entities.SpecRevision.filter({ product_id: product.product_id }, { sort: "-created_date", limit: 5 }),
-      db.entities.SampleUnit.filter({ product_id: product.product_id }, { limit: 40 }),
-      db.entities.Category.filter({ is_live: true }, { sort: "sort_order", limit: 20 }),
-      db.entities.Product.filter({ status: "live" }, { limit: 100 }),
-      db.entities.Supplier.filter({ pipeline_stage: "live" }, { limit: 200 }),
-    ]);
-
-  const supplier = toItems(supplierPage)[0] ?? null;
-  const category = toItems(categoryPage)[0] ?? null;
-  const specs = toItems(specPage);
-  const spec = specs.find((row) => row.status === "signed") ?? specs[0] ?? null;
-  const units = toItems(unitPage).sort((a, b) => String(a.unit_id).localeCompare(String(b.unit_id)));
-  const samples = units.filter((unit) => !unit.is_master);
-  const unit =
-    samples.find((row) => row.status === "reserved" && row.shelf_location) ??
-    samples.find((row) => row.shelf_location) ??
-    samples[0] ??
-    null;
-
-  const liveProducts = toItems(productListPage);
-  const liveSuppliers = toItems(supplierListPage);
-
-  const shelves = toItems(categoryListPage).map((row) => ({
-    code: row.code,
-    name: row.name,
-    suppliers: liveSuppliers.filter((item) => (item.category_codes ?? []).includes(row.code)).length,
-    products: liveProducts
-      .filter((item) => item.category_code === row.code)
-      .slice(0, 3)
-      .map((item) => ({
-        name: item.name,
-        supplier: item.supplier_code,
-        moq: item.moq,
-        from: Math.min(...(item.price_tiers ?? [{ fob_usd: 0 }]).map((tier) => Number(tier.fob_usd) || 0)),
-      })),
-  }));
+  const example = await showcase(db.entities, SHOWCASE_PRODUCT_ID, today());
+  if (!example) return EMPTY;
+  const { settings, product, supplier, category, spec, samples, shelves } = example;
+  const unit = samples[0] ?? null;
 
   return {
     settings: {

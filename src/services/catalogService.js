@@ -1,3 +1,4 @@
+import { getMemberProduct } from "@/lib/catalogue-fns";
 import { base44 } from "@/api/base44Client";
 import { toItems } from "@/services/paging";
 import { catalogueRows, supplierRows } from "./cataloguePages.js";
@@ -16,8 +17,7 @@ export async function listLiveProducts({ categoryCode, supplierCode, limit } = {
 
 export async function getProduct(productId) {
   if (!productId) return null;
-  const page = await base44.entities.Product.filter({ product_id: productId }, { limit: 1 });
-  return toItems(page)[0] ?? null;
+  return getMemberProduct({ data: { product_id: productId } });
 }
 
 export async function getLiveSupplier(supplierCode) {
@@ -27,15 +27,6 @@ export async function getLiveSupplier(supplierCode) {
     { limit: 1 }
   );
   return toItems(page)[0] ?? null;
-}
-
-export async function listSpecRevisions(productId) {
-  if (!productId) return [];
-  const page = await base44.entities.SpecRevision.filter(
-    { product_id: productId },
-    { sort: "-created_date", limit: 20 }
-  );
-  return toItems(page);
 }
 
 /** Live suppliers, best verification score first. */
