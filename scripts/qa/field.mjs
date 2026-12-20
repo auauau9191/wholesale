@@ -173,6 +173,8 @@ const server = createServer(async (req, res) => {
         res.statusCode = 503;
         return send({ error: "retry" });
       }
+      if (response.headers.has("cache-control"))
+        res.setHeader("Cache-Control", response.headers.get("cache-control"));
       res.writeHead(response.status, { "Content-Type": response.headers.get("content-type") });
       return res.end(Buffer.from(await response.arrayBuffer()));
     }
@@ -749,7 +751,10 @@ try {
       : await chromium.launch();
     await invitation();
     await scenario();
-    if (!pilot) assert.equal((await call("lin", "pilot")).status, 404);
+    if (!pilot) {
+      assert.equal((await call("lin", "pilot")).status, 404);
+      assert.equal((await call("lin", "pilot/audit/CN-01")).status, 404);
+    }
     if (stock)
       await warehouseScenario({
         admin,
@@ -774,7 +779,10 @@ try {
     }
     if (persist) rmSync(persist, { recursive: true, force: true });
     server.close();
-    if (pilot) await admin.query("drop schema pilot cascade;drop role lotwise_pilot_access");
+    if (pilot)
+      await admin.query(
+        "drop schema pilot cascade;drop role lotwise_pilot_import;drop role lotwise_pilot_access",
+      );
     if (stock) await admin.query("drop schema warehouse cascade; drop role lotwise_warehouse_access");
     await admin.query(
       "drop schema field cascade;drop role lotwise_field_worker;drop role lotwise_field_access",

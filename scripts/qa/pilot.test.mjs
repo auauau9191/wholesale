@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { priceOffer, invoiceDifferences } from "../../pilot/quote.js";
+import { settlement, expectedProof } from "../../pilot/settlement.js";
 import { fixture, domestic } from "./pilot-fixtures.mjs";
 const now = Date.now();
 
@@ -58,6 +59,19 @@ test("contract benchmark needs the same load, terms and route, any excess needs 
   assert.ok(priceOffer(row, now, true).issues.includes("lane"));
   assert.ok(priceOffer(fixture(now), now + 3600001, true).issues.includes("customs"));
 });
+test("a written offer expires with its earliest backing evidence and never borrows missing terms", () => {
+  const row = fixture(now);
+  const terms = row.terms.freight.conditions;
+  terms.validUntil = new Date(now + 10000).toISOString();
+  assert.equal(priceOffer(row, now).validUntil, terms.validUntil);
+  assert.deepEqual(priceOffer(row, now + 10000).issues, ["agreement"]);
+  delete row.terms.freight.conditions;
+  assert.ok(priceOffer(row, now, true).issues.includes("agreement"));
+  delete terms.insurance;
+  row.terms.freight.conditions = terms;
+  assert.throws(() => priceOffer(row, now));
+});
+
 test("reject a changed payee, duplicate cost, unapproved fee or double-counted import on a local invoice", () => {
   const row = fixture(now);
   const q = priceOffer(row, now);
@@ -81,4 +95,69 @@ test("reject a changed payee, duplicate cost, unapproved fee or double-counted i
   assert.equal(priceOffer(local, Date.now()).cash, 2000);
   local.terms.charges.gst = { payee: "direct", cents: 100 };
   assert.ok(priceOffer(local, Date.now()).issues.includes("localTerms"));
+});
+
+test("split final payments cannot release supplier funds or shipping a cent early", () => {
+  const q = priceOffer(fixture(now), now);
+  const events = [];
+  const state = (overrides = {}) =>
+    settlement({
+      quote: q,
+      events,
+      accepted: true,
+      active: true,
+      unmatched: 0,
+      ...overrides,
+    });
+  const record = (action, cents, outcome) =>
+    events.push({
+      seq: events.length + 1,
+      command: { action, outcome },
+      result: { cents },
+    });
+  record("deposit", q.deposit - 1);
+  assert.equal(expectedProof("deposit", state()), 1);
+  assert.deepEqual(state().allowed.ops, []);
+  assert.equal(state().scheduled, 0);
+  record("deposit", 1);
+  record("supplierDeposit", q.supplierDeposit - 1);
+  record("manufacture");
+  record("inspect", undefined, "pass");
+  record("balance", q.balance - 1);
+  assert.equal(state().remaining, 1);
+  assert.deepEqual(state().allowed.finance, ["supplierDeposit", "balance"]);
+  record("balance", 1);
+  assert.deepEqual(state().allowed.finance, ["supplierDeposit"]);
+  record("supplierDeposit", 1);
+  assert.deepEqual(state().allowed.finance, ["supplierBalance"]);
+  record("supplierBalance", q.supplierBalance - 1);
+  assert.equal(state().scheduled, 1);
+  assert.deepEqual(state().allowed.ops, []);
+  record("supplierBalance", 1);
+  assert.equal(state().scheduled, 0);
+  assert.equal(state().sent + q.commission, q.goods);
+  assert.deepEqual(state({ unmatched: 1 }).allowed.ops, []);
+  assert.deepEqual(state({ disputes: 1 }).allowed.ops, []);
+  assert.deepEqual(state().allowed.ops, ["ship"]);
+});
+
+test("a cancelled order stays open until the full refund and supplier recovery are matched", () => {
+  const q = priceOffer(fixture(now), now);
+  const events = [];
+  const add = (action, cents) => events.push({ command: { action }, result: { cents } });
+  const state = () => settlement({ quote: q, events, accepted: true, active: true, unmatched: 0 });
+  add("deposit", q.deposit);
+  add("supplierDeposit", q.supplierDeposit);
+  add("cancel");
+  add("rightsReview");
+  add("refund", q.deposit - 1);
+  add("recovery", q.supplierDeposit - 1);
+  assert.equal(state().stage, "cancelling");
+  assert.equal(state().recoveryDue, 1);
+  assert.equal(state().refundDue, 1);
+  add("refund", 1);
+  assert.deepEqual(state().allowed.finance, ["recovery"]);
+  add("recovery", 1);
+  assert.equal(state().stage, "cancelled");
+  assert.deepEqual(state().allowed.finance, []);
 });

@@ -77,6 +77,7 @@ async function request(path, init, binary = false) {
 }
 
 export const list = () => request("visits");
+export const pilotAudit = (ref) => request("pilot/audit/" + encodeURIComponent(ref));
 export const pilotBoard = () => request("pilot");
 export const recordPilot = (payload) => request("pilot", json(payload));
 export const stockLabels = (input) => request("warehouse/labels", json(input));

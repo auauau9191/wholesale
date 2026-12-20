@@ -1,6 +1,7 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { evidenceScenario } from "./pilot-evidence.mjs";
 import { fixture, domestic } from "./pilot-fixtures.mjs";
 
 export async function pilotScenario({
@@ -152,6 +153,8 @@ export async function pilotScenario({
   assert.equal((await batch("LOCAL-02")).available, 0);
   await fail(au, "deliver", note);
   await pay(order);
+  assert.equal((await get(au)).settlement.received, 1500);
+  await fail(au, "deliver", note);
   await write({ action: "confirm", order });
   await write({ action: "ship", order });
   const delivered = await run(au, "deliver", note);
@@ -283,6 +286,19 @@ export async function pilotScenario({
   await funds("EARLY-01", "deposit", q.deposit);
   assert.equal(await fail("EARLY-01", "supplierDeposit", { proof: "PAID-TOO-EARLY" }), "sequence");
   assert.equal((await get("EARLY-01")).settlement.sent, 0);
+  await evidenceScenario({
+    admin,
+    call,
+    get,
+    issue,
+    run,
+    request,
+    fail,
+    au,
+    q,
+    supplier: start.supplier,
+    note,
+  });
   await issue("DEMO-01");
   const { signIn, button, wait, checkView } = browser;
   async function capture(page, name) {
@@ -323,32 +339,74 @@ export async function pilotScenario({
   const review = await open("review");
   await select(review, "HIGH");
   await wait(review, "Above freight ceiling");
+  await review.getByText("Offer and fulfilment", { exact: true }).click();
+  await wait(review, "TEST-CONTRACT-01");
   await capture(review, "review");
   await review.locator("input[name=reason]").fill("Seasonal charge");
   await review.locator("input[name=alternative]").fill("No earlier route");
   await button(review, "Review above-limit freight");
   await wait(review, "Awaiting acceptance");
   const finance = await open("review2");
+  await finance.locator(".pilot-filter").click();
+  await wait(finance, "Show all quotes");
+  assert.equal(await finance.locator(".entry").filter({ hasText: "CN-01" }).count(), 0);
+  await capture(finance, "attention");
+  await select(finance, "OPEN-01");
+  await wait(finance, "Dispute hold");
+  await wait(finance, "OPEN-CASE");
+  await capture(finance, "dispute");
+  await button(finance, "← All quotes");
+  await select(finance, "BAD-01");
+  await wait(finance, "Party mismatch");
+  await wait(finance, "Currency mismatch");
+  await wait(finance, "Predates acceptance");
+  await capture(finance, "exceptions");
+  await button(finance, "Türkçe");
+  await wait(finance, "Taraf uyuşmuyor");
+  await wait(finance, "Para birimi uyuşmuyor");
+  await capture(finance, "exceptions-tr");
+  await button(finance, "English");
+  await button(finance, "← All quotes");
+  await finance.locator(".pilot-filter").click();
   await select(finance, "CN-01");
   await wait(finance, "Reconciled");
   await wait(finance, "REPORT-1");
   await wait(finance, "REPORT-2");
   await wait(finance, "Payee changed");
   await capture(finance, "ledger");
+  const [download] = await Promise.all([
+    finance.waitForEvent("download"),
+    button(finance, "Download reconciliation (JSON)"),
+  ]);
+  assert.equal(download.suggestedFilename(), "Lotwise-test-CN-01-v1.json");
+  const payload = JSON.parse(readFileSync(await download.path(), "utf8"));
+  assert.equal(payload.snapshot.ref, "CN-01");
+  assert.equal(payload.simulated, true);
+  assert.equal(payload.totals.received, q.payable);
+  assert.equal(payload.invoices.length, 4);
+  await download.delete();
   await button(finance, "← All quotes");
   await select(finance, "VOID-01");
   await wait(finance, "Payout cancelled");
   await capture(finance, "void");
   await sql(
     "insert into pilot.proofs values('PAY-DEMO','DEMO-01','deposit','B2','AUD',$1,clock_timestamp())",
-    [q.deposit],
+    [50000],
   );
   await button(finance, "← All quotes");
   await button(finance, "Refresh");
   await select(finance, "DEMO-01");
-  const proofField = finance.locator("input[name=proof]");
-  await proofField.fill("PAY-DEMO");
-  await finance.locator("form").filter({ has: proofField }).locator("button").click();
+  await wait(finance, "Match partial payment");
+  await capture(finance, "partial");
+  await button(finance, "Match partial payment · PAY-DEMO");
+  await wait(finance, "A$896.50");
+  assert.equal((await get("DEMO-01")).settlement.received, 50000);
+  await sql(
+    "insert into pilot.proofs values('FINAL-DEMO','DEMO-01','deposit','B2','AUD',$1,clock_timestamp())",
+    [q.deposit - 50000],
+  );
+  await button(finance, "Refresh");
+  await button(finance, "Match transfer · FINAL-DEMO");
   await wait(finance, "Deposit verified");
   assert.equal((await get("DEMO-01")).settlement.received, q.deposit);
   console.log(

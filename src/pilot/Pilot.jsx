@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { RefreshCw, ChevronRight } from "lucide-react";
-import { pilotBoard, recordPilot } from "../services/field/api.js";
+import { pilotAudit, pilotBoard, recordPilot } from "../services/field/api.js";
 import { word, stage, problem } from "./words.js";
 import "./pilot.css";
 
@@ -13,6 +13,7 @@ const localName = (t, local) =>
 
 function Quote({ item, t }) {
   const { quote: q, review, freight } = item;
+  const terms = review?.freight?.conditions;
   if (q.issues.includes("terms")) return <p className="warning">{word(t, "terms")}</p>;
   return (
     <>
@@ -93,7 +94,8 @@ function Quote({ item, t }) {
           <br />
           {t("Minimum", "Asgari")} {q.moq} · {t("Increment", "Artış")} {q.increment}
           <br />
-          {t("Postcode", "Posta kodu")} {q.postcode} · {date(item.issued)} → {date(item.expires)}
+          {t("Postcode", "Posta kodu")} {q.postcode} · {date(item.issued)} →{" "}
+          {date(q.validUntil ?? item.expires)}
         </p>
         {freight && (
           <p>
@@ -108,6 +110,12 @@ function Quote({ item, t }) {
             {t("Includes", "Dahil")} · {freight.included}
             <br />
             {t("Extras", "Ek ücretler")} · {freight.extras}
+            {freight.exclusions && (
+              <>
+                <br />
+                {t("Excludes", "Hariç")} · {freight.exclusions}
+              </>
+            )}
           </p>
         )}
         {review?.freight && (
@@ -124,6 +132,33 @@ function Quote({ item, t }) {
               <div key={k}>
                 <span>{label}</span>
                 <b>{money(review.freight.benchmark[k])}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        {terms && (
+          <div className="pilot-totals">
+            <p>
+              {t("Signed agreement", "İmzalı sözleşme")} · {terms.signedRef} · {t("Version", "Sürüm")}{" "}
+              {terms.revision}
+              <br />
+              {date(terms.updated)} → {date(terms.validUntil)}
+            </p>
+            {[
+              [t("Rate changes", "Fiyat değişiklikleri"), terms.priceChanges],
+              [t("Service fees", "Hizmet ücretleri"), terms.serviceFees],
+              [t("Liability", "Sorumluluk"), terms.liability],
+              [t("Insurance", "Sigorta"), terms.insurance],
+              [t("Damage claims", "Hasar talepleri"), terms.damageClaims],
+              [t("Loss claims", "Kayıp talepleri"), terms.lossClaims],
+              [t("Delay notices", "Gecikme bildirimi"), terms.delays],
+              [t("Tracking", "Takip"), terms.tracking],
+              [t("Disputes", "Uyuşmazlıklar"), terms.disputeProcess],
+              [t("Service levels", "Hizmet düzeyleri"), terms.serviceLevels],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <b>{value}</b>
               </div>
             ))}
           </div>
@@ -145,14 +180,6 @@ function Quote({ item, t }) {
 }
 
 function Step({ action, t, item, onRecord }) {
-  const amount = {
-    deposit: item.quote.deposit,
-    balance: item.quote.balance,
-    supplierDeposit: item.quote.supplierDeposit,
-    supplierBalance: item.quote.supplierBalance,
-    refund: item.settlement.refundDue,
-    recovery: item.settlement.recoveryDue,
-  }[action];
   const reference = (name, text) => (
     <label>
       {text}
@@ -187,10 +214,14 @@ function Step({ action, t, item, onRecord }) {
             "Kabul ile kalemler, numune ve sürüm sabitlenir. Bu provada ödeme alınmaz.",
           )}
         </p>
-      ) : payments.includes(action) ? (
-        reference("proof", t("Verified transfer reference", "Doğrulanmış transfer referansı"))
       ) : action === "invoice" ? (
-        reference("invoice", t("Verified invoice reference", "Doğrulanmış fatura referansı"))
+        <>
+          <input type="hidden" name="invoice" value={item.finance.invoices[0].id} />
+          <p>
+            {t("Next invoice", "Sıradaki fatura")} · {item.finance.invoices[0].id} ·{" "}
+            {date(item.finance.invoices[0].verifiedAt)}
+          </p>
+        </>
       ) : action === "approveRate" ? (
         <>
           {comment("reason", t("Carrier’s reason for increase", "Taşıyıcının artış gerekçesi"))}
@@ -214,15 +245,98 @@ function Step({ action, t, item, onRecord }) {
           {comment("note", t("Evidence or reason", "Kanıt veya gerekçe"))}
         </>
       )}
-      <button className={action === "cancel" ? "" : "primary"}>
-        {word(t, action)}
-        {amount != null ? " · " + money(amount) : ""}
-      </button>
+      <button className={action === "cancel" ? "" : "primary"}>{word(t, action)}</button>
     </form>
   );
 }
 
-function Order({ t, item, record, busy }) {
+function Finance({ item, t, record, busy, download }) {
+  const { pending, notices } = item.finance;
+  const s = item.settlement;
+  const due = { ...s.outstanding, refund: s.refundDue, recovery: s.recoveryDue };
+  return (
+    <div className="pilot-finance">
+      <div className="pilot-totals">
+        {item.actions
+          .filter((a) => payments.includes(a))
+          .map((a) => (
+            <div key={a}>
+              <span>
+                {word(t, a)}
+                <small>{t("Still to match", "Eşleştirilecek tutar")}</small>
+              </span>
+              <b>{money(due[a])}</b>
+            </div>
+          ))}
+      </div>
+      {s.pendingInvoices > 0 && (
+        <p className="warning">
+          {t("Invoices awaiting review", "İnceleme bekleyen faturalar")} · {s.pendingInvoices}
+        </p>
+      )}
+      {s.disputes > 0 && (
+        <p className="warning">
+          {t("Open disputes", "Açık itirazlar")} · {s.disputes}
+        </p>
+      )}
+      {pending.length > 0 && (
+        <ol aria-label={t("Unmatched transfers", "Eşleşmeyen transferler")}>
+          {pending.map((p) => (
+            <li key={p.id}>
+              <div className="between">
+                <strong>{p.id}</strong>
+                <b>
+                  {p.currency === "AUD" && Number.isSafeInteger(Number(p.amount))
+                    ? money(p.amount)
+                    : p.currency + " " + p.amount + " " + t("minor units", "alt birim")}
+                </b>
+              </div>
+              <small>
+                {word(t, p.kind)} · {date(p.verifiedAt)}
+              </small>
+              <small>{word(t, p.reason)}</small>
+              {p.match && (
+                <button type="button" disabled={busy} onClick={() => record(p.match)}>
+                  {p.match.partial
+                    ? t("Match partial payment", "Kısmi ödemeyi eşleştir")
+                    : t("Match transfer", "Transferi eşleştir")}{" "}
+                  · {p.id}
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {notices.length > 0 && (
+        <details className="pilot-block" open>
+          <summary>{t("Provider notices", "Sağlayıcı bildirimleri")}</summary>
+          <ol>
+            {notices.map((n) => (
+              <li key={n.id}>
+                <strong>
+                  {word(t, n.kind)} · {n.id}
+                </strong>
+                <small>{[n.target, n.evidence, date(n.verified_at)].filter(Boolean).join(" · ")}</small>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      <button type="button" disabled={busy} onClick={download}>
+        {t("Download reconciliation (JSON)", "Mutabakatı indir (JSON)")}
+      </button>
+    </div>
+  );
+}
+
+function Order({ t, item, record, busy, download }) {
+  const steps = item.actions.filter((a) => !payments.includes(a));
+  const financeFirst = !!(item.finance && item.acceptedAt);
+  const quote = (
+    <section>
+      <Quote {...{ t, item }} />
+    </section>
+  );
   const s = item.settlement;
   return (
     <>
@@ -238,7 +352,7 @@ function Order({ t, item, record, busy }) {
         <br />
         {item.acceptedAt
           ? t("Accepted", "Kabul edildi") + " · " + date(item.acceptedAt)
-          : t("Valid until", "Geçerlilik") + " · " + date(item.expires)}
+          : t("Valid until", "Geçerlilik") + " · " + date(item.quote.validUntil ?? item.expires)}
       </p>
       {item.quote.excess > 0 && item.review && (
         <p className="warning">
@@ -249,12 +363,18 @@ function Order({ t, item, record, busy }) {
         <p>
           {t("Warehouse order", "Depo siparişi")} · {item.localOrder.ref}
           {s.stage === "held" && " · " + date(item.localOrder.expires)}
+          {item.localOrder.returned && (
+            <>
+              <br />
+              {t("Return inspection", "İade kontrolü")} · {item.localOrder.inspection} ·{" "}
+              {stage(t, "restocked")} · {item.localOrder.restocked} · {stage(t, "quarantined")} ·{" "}
+              {item.localOrder.quarantined}
+            </>
+          )}
         </p>
       )}
       <div className="pilot-columns">
-        <section>
-          <Quote {...{ t, item }} />
-        </section>
+        {!financeFirst && quote}
         <section>
           {item.acceptedAt && (
             <>
@@ -284,6 +404,7 @@ function Order({ t, item, record, busy }) {
                   {t("Unmatched transfers", "Eşleşmeyen transferler")} · {s.unmatched}
                 </p>
               )}
+              {item.finance && <Finance {...{ item, t, record, busy, download }} />}
               {s.rightsPending && (
                 <p className="warning">
                   {t("Check sample rights before closing.", "Kapatmadan önce numune haklarını inceleyin.")}
@@ -291,10 +412,10 @@ function Order({ t, item, record, busy }) {
               )}
             </>
           )}
-          {item.actions.length > 0 && (
+          {steps.length > 0 && (
             <fieldset disabled={busy}>
               <h2>{t("Available steps", "İşlemler")}</h2>
-              {item.actions.map((a) => (
+              {steps.map((a) => (
                 <Step key={a} action={a} t={t} item={item} onRecord={record} />
               ))}
             </fieldset>
@@ -335,6 +456,7 @@ function Order({ t, item, record, busy }) {
             ))}
           </ol>
         </section>
+        {financeFirst && quote}
       </div>
     </>
   );
@@ -348,17 +470,32 @@ export default function Pilot({ t, online, back, expired }) {
   const lock = useRef(false),
     retry = useRef(null);
   const item = data?.orders.find((row) => row.ref === ref);
+  const [attention, filter] = useState(false);
+  const flagged = data?.orders.filter((o) => o.finance?.attention);
+  const onlyFlagged = attention && data?.role === "finance";
   function go(value) {
     choose(value);
     fail("");
     window.scrollTo(0, 0);
   }
-  async function run(command) {
+  async function run(command, exporting = false) {
     if (lock.current || !online) return;
     lock.current = true;
     work(true);
     fail("");
     try {
+      if (exporting) {
+        const audit = await pilotAudit(item.ref);
+        const href = URL.createObjectURL(
+          new Blob([JSON.stringify(audit, null, 2)], { type: "application/json" }),
+        );
+        const link = document.createElement("a");
+        link.href = href;
+        link.download = "Lotwise-test-" + audit.snapshot.ref + "-v" + audit.snapshot.version + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(href), 30000);
+        return;
+      }
       if (command) {
         const input = { ref: item.ref, version: item.version, seq: item.seq, data: command };
         const body = JSON.stringify(input);
@@ -407,14 +544,35 @@ export default function Pilot({ t, online, back, expired }) {
       ) : !data ? (
         busy && <div className="loading" aria-busy="true" />
       ) : item ? (
-        <Order key={item.ref + "-" + item.version + "-" + item.seq} {...{ item, t, busy }} record={run} />
+        <Order
+          key={item.ref + "-" + item.version + "-" + item.seq}
+          {...{ item, t, busy }}
+          record={run}
+          download={() => run(null, true)}
+        />
       ) : (
         <>
           <h1>{t("Order pilot", "Sipariş provası")}</h1>
+          {data.role === "finance" && (
+            <button
+              type="button"
+              aria-pressed={onlyFlagged}
+              className="pilot-filter"
+              onClick={() => filter(!onlyFlagged)}
+            >
+              {onlyFlagged
+                ? t("Show all quotes", "Tüm teklifleri göster")
+                : t("Needs attention", "İnceleme gerekiyor")}{" "}
+              · {onlyFlagged ? data.orders.length : flagged.length}
+            </button>
+          )}
+          {onlyFlagged && !flagged.length && (
+            <p>{t("No exceptions to review.", "İncelenecek istisna yok.")}</p>
+          )}
           {!data.orders.length && (
             <p className="empty">{t("No test quotes yet.", "Henüz test teklifi yok.")}</p>
           )}
-          {data.orders.map((row) => (
+          {(onlyFlagged ? flagged : data.orders).map((row) => (
             <button disabled={busy} className="entry" key={row.ref} onClick={() => go(row.ref)}>
               <span>
                 <strong>
@@ -428,6 +586,9 @@ export default function Pilot({ t, online, back, expired }) {
                 <span className="pilot-amount">
                   {money(row.quote.cash)}
                   <small>{stage(t, row.settlement.stage)}</small>
+                  {row.finance?.attention && (
+                    <small className="warning">{word(t, row.finance.attention)}</small>
+                  )}
                 </span>
                 <ChevronRight />
               </span>

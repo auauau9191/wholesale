@@ -17,6 +17,7 @@ const command = z.strictObject({
     z.strictObject({
       action: z.enum(["deposit", "balance", "supplierDeposit", "supplierBalance", "refund", "recovery"]),
       proof: code,
+      partial: z.literal(true).optional(),
     }),
     z.strictObject({
       action: z.enum(["manufacture", "correct", "ship", "clear", "deliver", "cancel", "rightsReview"]),
@@ -46,12 +47,28 @@ async function load(db, user, ref = null) {
      s.name,s.product_code,s.supplier_code,s.variant,s.revision,s.signed_on,s.document_ref,
      p.hub,p.available,p.spec as batch_spec,p.costs->>'wholesale' as local_price,
      ac.snapshot,ac.local_order,ac.accepted_at,
-     w.state as local_state,w.inspection_version,w.expires_at as hold_end,wr.event_ref as receipt,wr.verified_at as receipt_at,
+     w.state as local_state,w.inspection_version,w.inspection_qty,w.restocked_qty,w.quarantined_qty,w.expires_at as hold_end,wr.event_ref as receipt,wr.verified_at as receipt_at,
      coalesce((select jsonb_agg(jsonb_build_object('command',e.command,'seq',e.seq,'result',e.result,
        'recorded_at',e.recorded_at,'actor',staff.code) order by e.seq) from pilot.events e
        join field.staff staff on staff.id=e.actor where e.ref=o.ref and e.version=o.version),'[]') as events,
-     (select count(*)::int from pilot.proofs f where f.ref=o.ref and f.verified_at<=statement_timestamp()
-       and not exists(select 1 from pilot.events ev where ev.proof=f.id)) as unmatched
+     coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'verifiedAt',i.verified_at,
+         'currency',i.currency) order by i.verified_at,i.id)
+       from pilot.invoices i where i.ref=o.ref and i.verified_at<=statement_timestamp()
+       and not exists(select 1 from pilot.events ev where ev.invoice=i.id)),'[]') as invoices,
+     coalesce((select jsonb_agg(n order by n.verified_at,n.id) from pilot.notices n
+       where n.ref=o.ref),'[]') as notices,
+     coalesce((select jsonb_agg(jsonb_build_object(
+       'id',f.id,'kind',f.kind,'party',f.party,'currency',f.currency,'amount',f.amount::text,
+       'verifiedAt',f.verified_at,'accepted',f.verified_at>=ac.accepted_at,
+       'inSequence',not exists(select 1 from pilot.events prior where prior.ref=o.ref and
+          prior.recorded_at>f.verified_at and prior.command->>'action'=any(case f.kind
+            when 'supplierDeposit' then array['deposit']
+            when 'supplierBalance' then array['supplierDeposit','inspect','balance']
+            when 'refund' then array['cancel'] when 'recovery' then array['cancel']
+            else array[]::text[] end))) order by f.verified_at,f.id)
+       from pilot.proofs f where f.ref=o.ref and f.verified_at<=statement_timestamp()
+       and not exists(select 1 from pilot.events ev where ev.proof=f.id)
+       and not exists(select 1 from pilot.notices n where n.kind='misassigned' and n.target=f.id)),'[]') as pending
    from latest o join pilot.businesses b on b.buyer=o.buyer
    left join pilot.approvals a on a.buyer=o.buyer and a.tag=o.tag
    left join warehouse.units u on u.tag=a.tag
@@ -98,6 +115,9 @@ function project(row, user) {
         ref: row.local_order,
         expires: row.hold_end,
         returned: row.inspection_version > 0,
+        inspection: row.inspection_qty,
+        restocked: row.restocked_qty,
+        quarantined: row.quarantined_qty,
         stage:
           row.local_state === "cancelled" && row.receipt
             ? "reconcile"
@@ -106,18 +126,22 @@ function project(row, user) {
                 ? "reconcile"
                 : "expired"
               : row.local_state,
-        funded:
-          !!row.receipt &&
-          ["confirmed", "shipped", "return_qc", "restocked", "quarantined"].includes(row.local_state),
+        // The exact warehouse receipt is evidence of payment even before
+        // confirmation. Fulfilment still requires the warehouse state.
+        funded: !!row.receipt,
       }
     : null;
+  const released = new Set(row.notices.filter((n) => n.kind === "release").map((n) => n.target));
+  const disputes = row.notices.filter((n) => n.kind === "dispute" && !released.has(n.id));
   const ledger = settlement({
     quote: q,
     events: row.events,
     accepted,
     active,
     localOrder,
-    unmatched: row.unmatched,
+    unmatched: row.pending.length,
+    disputes: disputes.length,
+    invoices: row.invoices.length,
   });
   const snapshot = row.snapshot ?? {
     quote: q,
@@ -142,10 +166,62 @@ function project(row, user) {
     business: row.evidence,
   };
   const actions = ledger.allowed[user.role];
-  return { row, ledger, snapshot, localOrder, actions };
+  const pending = row.pending.map((proof) => transferStatus(proof, snapshot, ledger));
+  return { row, ledger, snapshot, localOrder, actions, pending };
 }
 
-function visible({ row, snapshot: s, localOrder, actions, ledger }, role) {
+function transferStatus(proof, snapshot, ledger) {
+  const { id, kind, party, currency, verifiedAt } = proof;
+  const supplier = ["supplierDeposit", "supplierBalance", "recovery"].includes(kind);
+  const amount = Number(proof.amount);
+  const due = expectedProof(kind, ledger);
+  const reason = !proof.accepted
+    ? "tooEarly"
+    : currency !== "AUD"
+      ? "currency"
+      : party !== (supplier ? snapshot.supplier : snapshot.buyer)
+        ? "party"
+        : !proof.inSequence
+          ? "sequence"
+          : !ledger.allowed.finance.includes(kind) || !due
+            ? "unavailable"
+            : !Number.isSafeInteger(amount) || amount > due
+              ? "excessPayment"
+              : amount < due
+                ? "part"
+                : "exact";
+  return {
+    id,
+    kind,
+    verifiedAt,
+    currency,
+    amount: proof.amount,
+    reason,
+    due,
+    match: ["part", "exact"].includes(reason)
+      ? { action: kind, proof: id, ...(reason === "part" ? { partial: true } : {}) }
+      : null,
+  };
+}
+
+function attention(ctx) {
+  const { row, ledger, pending, actions, snapshot, localOrder } = ctx;
+  if (ledger.disputes) return "reviewDispute";
+  if (localOrder?.returned) return "reviewReturn";
+  if (pending.length) return "reviewTransfers";
+  if (row.invoices.length || ledger.stage === "variance") return "reviewInvoice";
+  if (ledger.stage === "cancelling") return "reviewCancel";
+  if (ledger.stage === "reconcile") return "reviewReceipt";
+  if (
+    ledger.outstanding &&
+    actions.some((a) => ledger.outstanding[a] > 0 && ledger.outstanding[a] < snapshot.quote[a])
+  )
+    return "part";
+  return null;
+}
+
+function visible(ctx, role) {
+  const { row, snapshot: s, localOrder, actions, ledger, pending } = ctx;
   const { allowed, ...summary } = ledger;
   const buyer = role === "buyer";
   const events = row.events.map((e) =>
@@ -175,6 +251,7 @@ function visible({ row, snapshot: s, localOrder, actions, ledger }, role) {
         deliveryDays: f.deliveryDays,
         included: f.included,
         extras: f.extras,
+        exclusions: f.conditions?.exclusions,
       }
     : null;
   const { supplierDeposit, supplierBalance, excess, ...buyerQuote } = s.quote;
@@ -188,6 +265,15 @@ function visible({ row, snapshot: s, localOrder, actions, ledger }, role) {
     localOrder,
     events,
     actions,
+    finance:
+      role === "finance"
+        ? {
+            pending,
+            notices: row.notices,
+            invoices: row.invoices,
+            attention: attention(ctx),
+          }
+        : undefined,
     settlement: buyer
       ? {
           stage: summary.stage,
@@ -236,51 +322,33 @@ async function action(db, staff, ctx, c) {
     return { payable: q.payable };
   }
   if (c.proof) {
-    // Compare timestamps in Postgres, preserving sub-millisecond ordering.
-    const prerequisites =
-      {
-        supplierDeposit: ["deposit"],
-        supplierBalance: ["supplierDeposit", "inspect", "balance"],
-        recovery: ["cancel"],
-        refund: ["cancel"],
-      }[c.action] ?? [];
-    const proof = await one(
-      db,
-      `select p.*, not exists (
-        select 1 from pilot.events e where e.ref=p.ref and e.command->>'action'=any($4::text[])
-        and e.recorded_at>p.verified_at
-      ) as in_sequence
-      from pilot.proofs p join pilot.accepted a using(ref)
-      where p.id=$1 and p.ref=$2 and p.kind=$3 and p.verified_at>=a.accepted_at
-        and p.verified_at<=clock_timestamp() and p.currency='AUD'`,
-      [c.proof, s.ref, c.action, prerequisites],
-    );
-    const supplier = ["supplierDeposit", "supplierBalance", "recovery"].includes(c.action);
-    const cents = expectedProof(c.action, q, l);
-    check(
-      proof && proof.party === (supplier ? s.supplier : s.buyer) && Number(proof.amount) === cents,
-      409,
-      "proof",
-    );
-    check(proof.in_sequence, 409, "sequence");
-    return { cents, verified: proof.verified_at };
+    const proof = ctx.pending.find((p) => p.id === c.proof && p.kind === c.action);
+    check(proof, 409, "proof");
+    check(proof.reason !== "sequence", 409, "sequence");
+    check(proof.reason === (c.partial ? "part" : "exact"), 409, "proof");
+    const cents = Number(proof.amount);
+    return { cents, verified: proof.verifiedAt, left: proof.due - cents };
   }
   if (c.action === "invoice") {
+    check(row.invoices[0]?.id === c.invoice, 409, "invoice");
     const invoice = await one(
       db,
-      `select * from pilot.invoices where id=$1 and ref=$2 and currency='AUD'
-      and verified_at>=(select accepted_at from pilot.accepted where ref=$2)
-      and verified_at<=clock_timestamp()`,
+      `select i.*, i.verified_at>=a.accepted_at and not exists(
+        select 1 from pilot.invoices later join pilot.events e on e.invoice=later.id
+        where later.ref=i.ref and later.verified_at>i.verified_at
+      ) as in_sequence from pilot.invoices i join pilot.accepted a using(ref)
+      where i.id=$1 and i.ref=$2 and i.verified_at<=clock_timestamp()`,
       [c.invoice, s.ref],
     );
     check(invoice, 409, "invoice");
     check(q.local ? localOrder?.stage === "shipped" : l.sent === q.goods - q.commission, 409, "sequence");
     const differences = invoiceDifferences(q, invoice.lines);
+    if (invoice.currency !== "AUD") differences.push({ reason: "currency" });
+    if (!invoice.in_sequence) differences.push({ reason: "lateInvoice" });
     return { matched: differences.length === 0, differences };
   }
   if (c.action === "inspect") return { attempt: l.attempts.length + 1 };
   if (c.action === "cancel") {
-    check(!row.unmatched, 409, "unmatched");
     return { voided: l.scheduled, refundDue: l.received, recoveryDue: l.sent };
   }
   return {};
@@ -303,6 +371,7 @@ async function execute(db, staff, user, input) {
     return { ref, version, seq: previous.seq };
   }
   check(version === ctx.row.version && seq === ctx.row.events.length, 409, "stale");
+  if (data.action === "cancel" && user.role === "review") check(!ctx.ledger.unmatched, 409, "unmatched");
   check(ctx.actions.includes(data.action), 409, "sequence");
   const result = await action(db, staff, ctx, data);
   await db.query(
@@ -313,17 +382,71 @@ async function execute(db, staff, user, input) {
   return { ref, version, seq: seq + 1 };
 }
 
+// Single consistent read for finance. Include the original invoice lines
+// and warehouse history even when a later correction changed the outcome.
+async function audit(db, user, ref) {
+  check(user.role === "finance", 403, "pilot");
+  const [ctx] = await load(db, user, ref);
+  check(ctx?.row.accepted_at, 404, "missing");
+  const { row, snapshot, ledger, localOrder, pending } = ctx;
+  const { allowed, ...totals } = ledger;
+  const proof = await db.query(
+    `select p.id,p.kind,p.party,p.currency,p.amount::text as cents,p.verified_at,e.seq
+    from pilot.proofs p left join pilot.events e on e.proof=p.id
+    where p.ref=$1 and p.verified_at<=statement_timestamp() order by p.verified_at,p.id`,
+    [ref],
+  );
+  const invoices = await db.query(
+    `select i.id,i.currency,i.verified_at,i.lines,e.seq from pilot.invoices i
+    left join pilot.events e on e.invoice=i.id where i.ref=$1 and i.verified_at<=statement_timestamp()
+    order by e.seq nulls last,i.verified_at,i.id`,
+    [ref],
+  );
+  const warehouse = localOrder
+    ? {
+        ...localOrder,
+        receipt: row.receipt,
+        verifiedAt: row.receipt_at,
+        history: (
+          await db.query(
+            `select e.command,e.result,e.recorded_at,s.code as actor
+      from warehouse.events e join field.staff s on s.id=e.actor
+      where e.command->>'order'=$1 order by e.recorded_at,e.request_id`,
+            [row.local_order],
+          )
+        ).rows,
+      }
+    : null;
+  return {
+    format: "lotwise-rehearsal-1",
+    simulated: true,
+    generatedAt: row.now,
+    acceptedAt: row.accepted_at,
+    snapshot,
+    totals,
+    events: row.events,
+    transfers: proof.rows,
+    pending,
+    notices: row.notices,
+    invoices: invoices.rows,
+    warehouse,
+  };
+}
+
 export async function pilot(db, staff, request, path) {
   const read = request.method === "GET";
-  check(path === "/api/pilot" && (read || request.method === "POST"), 404, "route");
+  const exportRef = read && path.match(/^\/api\/pilot\/audit\/([A-Z0-9-]{2,24})$/)?.[1];
+  check(exportRef || (path === "/api/pilot" && (read || request.method === "POST")), 404, "route");
   const input = read ? null : command.parse(await parse(request));
   await db.query(read ? "begin isolation level repeatable read read only" : "begin");
   try {
     const user = await one(db, "select role,buyer from pilot.access where staff=$1", [staff.id]);
     check(user, 403, "pilot");
-    const data = read
-      ? { role: user.role, orders: (await load(db, user)).map((ctx) => visible(ctx, user.role)) }
-      : await execute(db, staff, user, input);
+    const data = exportRef
+      ? await audit(db, user, exportRef)
+      : read
+        ? { role: user.role, orders: (await load(db, user)).map((ctx) => visible(ctx, user.role)) }
+        : await execute(db, staff, user, input);
     await db.query("commit");
     return reply(data);
   } catch (err) {

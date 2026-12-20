@@ -87,3 +87,24 @@
     max-width: 45%;
   }
 }
+
+.pilot-finance button,
+.pilot-filter {
+  max-width: 100%;
+  margin: 12px 0;
+}
+.pilot-finance li {
+  overflow-wrap: anywhere;
+}
+.pilot-finance small {
+  display: block;
+  margin-top: 4px;
+}
+.pilot .entry .warning {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 8px;
+}
+.pilot-finance b {
+  text-align: right;
+}

@@ -94,7 +94,7 @@ export async function restoreDrill(admin, source, stock = false, pilot = false) 
     await db.query("set role lotwise_field_worker");
     if (pilot) {
       assert.ok(pilotRows.accepted.length && pilotRows.events.length && pilotRows.proofs.length);
-      for (const name of ["offers", "proofs", "accepted", "events", "approvals", "invoices"]) {
+      for (const name of ["offers", "proofs", "accepted", "events", "approvals", "invoices", "notices"]) {
         await assert.rejects(db.query("delete from pilot." + name + " where false"), { code: "42501" });
       }
       await assert.rejects(db.query("update pilot.accepted set snapshot='{}' where false"), {
@@ -103,7 +103,27 @@ export async function restoreDrill(admin, source, stock = false, pilot = false) 
       await assert.rejects(db.query("insert into pilot.proofs select * from pilot.proofs where false"), {
         code: "42501",
       });
-      console.log("PASS restored pilot snapshots, evidence, audit rows and restricted permissions");
+      await assert.rejects(db.query("insert into pilot.notices select * from pilot.notices where false"), {
+        code: "42501",
+      });
+      await db.query("reset role");
+      await db.query("set role lotwise_pilot_import");
+      assert.ok((await db.query("select id from pilot.notices")).rowCount);
+      for (const denied of [
+        "select snapshot from pilot.accepted",
+        "select command from pilot.events",
+        "select * from pilot.access",
+        "update pilot.notices set kind='release' where false",
+        "delete from pilot.proofs where false",
+        "insert into pilot.events default values",
+      ]) {
+        await assert.rejects(db.query(denied), { code: "42501" });
+      }
+      await db.query("reset role");
+      await db.query("set role lotwise_field_worker");
+      console.log(
+        "PASS restored pilot snapshots and notices, restricted independent importer and Worker permissions",
+      );
     }
     if (stock) {
       assert.deepEqual((await db.query(positions)).rows, balances);

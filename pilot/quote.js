@@ -38,6 +38,25 @@ const freight = z.strictObject({
   lane,
   partner: text,
   agreement: text,
+  // Private, versioned terms supplied with this exact lane and contract rate.
+  conditions: z
+    .strictObject({
+      ...dated,
+      revision: z.int().positive(),
+      signedRef: text,
+      exclusions: text,
+      priceChanges: text,
+      serviceFees: text,
+      liability: text,
+      insurance: text,
+      damageClaims: text,
+      lossClaims: text,
+      delays: text,
+      tracking: text,
+      disputeProcess: text,
+      serviceLevels: text,
+    })
+    .optional(),
   included: text,
   extras: text,
   deliveryDays: qty,
@@ -150,6 +169,7 @@ export function priceOffer(offer, now, reviewed = false) {
       b.average <= b.ceiling
     );
     require(comparable, "lane");
+    require(fresh(f?.conditions, now), "agreement");
     require(fresh(t.customs, now), "customs");
     if (comparable && t.charges.freight?.cents != null) {
       excess = Math.max(0, t.charges.freight.cents - b.ceiling);
@@ -166,8 +186,14 @@ export function priceOffer(offer, now, reviewed = false) {
       t.deposit < payable, "schedule");
   }
   const deposit = local ? payable : t.deposit;
+  const supporting = local ? [] : [t.freight, t.freight?.benchmark, t.freight?.conditions, t.customs];
+  const validity = Math.min(
+    +new Date(offer.expires_at),
+    ...supporting.filter(Boolean).map((r) => Date.parse(r.validUntil)),
+  );
   return {
     local,
+    validUntil: new Date(validity).toISOString(),
     goods,
     quantity: n,
     postcode: t.postcode,

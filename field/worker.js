@@ -75,7 +75,7 @@ async function handler(request, env) {
       .rows[0];
     check(staff, 403, "denied");
     const pilotEnabled = env.FIELD_PILOT === "1" && env.FIELD_WAREHOUSE === "1";
-    if (path === "/api/pilot") {
+    if (path === "/api/pilot" || path.startsWith("/api/pilot/audit/")) {
       check(pilotEnabled, 404, "route");
       return await pilot(db, staff, request, path);
     }
