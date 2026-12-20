@@ -9,7 +9,8 @@ const EASE = [0.22, 1, 0.36, 1];
  */
 export default function Crossfade({ stateKey, duration = 1.6, fill = false, className = "", children }) {
   const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
+  // The server cannot know the device preference. Keep the same layers
+  // through hydration and make changes instantaneous for reduced motion.
 
   return (
     <div className={`${fill ? "absolute inset-0" : "relative"} ${className}`}>
@@ -17,10 +18,10 @@ export default function Crossfade({ stateKey, duration = 1.6, fill = false, clas
         <motion.div
           key={stateKey}
           className="absolute inset-0"
-          initial={{ opacity: 0 }}
+          initial={reduce ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration, ease: EASE }}
+          exit={reduce ? {} : { opacity: 0 }}
+          transition={{ duration: reduce ? 0 : duration, ease: EASE }}
         >
           {children}
         </motion.div>

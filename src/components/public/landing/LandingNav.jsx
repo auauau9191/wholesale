@@ -8,7 +8,7 @@ export default function LandingNav() {
   const staff = user && (user.role === "admin" || ["BNE", "SYD", "ALL"].includes(user.hub_code));
   const way = isLoadingAuth ? null : user ? (staff ? ["/admin", "Console"] : ["/browse", "Catalogue"]) : ["/login", "Sign in"];
   return (
-    <nav className="grid grid-cols-3 items-center gap-4 py-4 text-body text-ink">
+    <nav aria-label="Main" className="grid grid-cols-3 items-center gap-4 py-4 text-body text-ink">
       <a href="#how-it-works" className="justify-self-start underline-offset-4 hover:underline">
         How it works
       </a>

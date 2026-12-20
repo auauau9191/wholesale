@@ -27,7 +27,7 @@ export default function SiteFooter({ data }) {
           <span className="text-body font-medium">Wholesale System</span>
         </div>
 
-        <nav className="mt-8 flex flex-col items-start">
+        <nav aria-label="Footer" className="mt-8 flex flex-col items-start">
           {MENU.map(([label, href]) => (
             <a
               key={href}

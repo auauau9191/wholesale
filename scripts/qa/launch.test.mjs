@@ -1,3 +1,4 @@
+import { historyScope } from "../../src/lib/memberHistory.server.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -233,4 +234,13 @@ test("public catalogue excludes inactive sources, staff notes and every real war
   assert.deepEqual((await showcase(demo, "P", day)).samples, [sample]);
   demo.SpecRevision = table();
   assert.deepEqual((await showcase(demo, "P", day)).samples, []);
+});
+
+test("personal history requires an unambiguous profile and keeps demo membership separate", async () => {
+  const profile = { user_email: buyer.email, is_demo: true };
+  const scope = (...rows) => historyScope({ entities: { MemberProfile: table(...rows) } }, buyer.email);
+  assert.deepEqual(await scope(profile), profile);
+  await assert.rejects(scope(), { status: 403 });
+  await assert.rejects(scope(profile, { ...profile, is_demo: false }), { status: 403 });
+  await assert.rejects(scope({ ...profile, is_demo: null }), { status: 403 });
 });

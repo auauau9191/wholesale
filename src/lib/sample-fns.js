@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { historyScope } from "./memberHistory.server.js";
 import { requireUser } from "@/lib/auth-middleware";
 import { memberRecord } from "@/lib/backend/browserPolicy.server";
 import { toItems } from "@/services/paging";
@@ -9,7 +10,6 @@ import {
   decisionDue,
   fail,
   isOpenRequest,
-  loadSettings,
   lotIsValid,
   nextRequestNo,
   PAID_WITH,
@@ -140,20 +140,22 @@ export const getMySamples = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     const db = context.getBase44().asServiceRole;
-    const email = context.user.email;
-    const [settings, requestsPage, ledgerPage] = await Promise.all([
-      loadSettings(db),
-      db.entities.SampleRequest.filter({ user_email: email }, { sort: "-created_date", limit: 50 }),
-      db.entities.CreditLedger.filter({ user_email: email }, { limit: 500 }),
+    const scope = await historyScope(db, context.user.email);
+    const dataset = { is_demo: scope.is_demo };
+    const [settingsPage, requestsPage, ledgerPage] = await Promise.all([
+      db.entities.AppSettings.filter(dataset, "-created_date", 1),
+      db.entities.SampleRequest.filter(scope, { sort: "-created_date", limit: 50 }),
+      db.entities.CreditLedger.filter(scope, { limit: 500 }),
     ]);
+    const settings = toItems(settingsPage)[0] ?? {};
     const requests = toItems(requestsPage);
     const productIds = [...new Set(requests.map((row) => row.product_id))];
     const unitIds = requests.map((row) => row.unit_id).filter(Boolean);
 
     const [products, units, categories] = await Promise.all([
-      productIds.length ? db.entities.Product.filter({ product_id: { $in: productIds } }, { limit: 100 }) : [],
-      unitIds.length ? db.entities.SampleUnit.filter({ unit_id: { $in: unitIds } }, { limit: 100 }) : [],
-      db.entities.Category.list("sort_order", 50),
+      productIds.length ? db.entities.Product.filter({ ...dataset, product_id: { $in: productIds } }, { limit: 100 }) : [],
+      unitIds.length ? db.entities.SampleUnit.filter({ ...dataset, unit_id: { $in: unitIds } }, { limit: 100 }) : [],
+      db.entities.Category.filter(dataset, "sort_order", 50),
     ]);
     const productById = Object.fromEntries(toItems(products).map((row) => [row.product_id, row]));
     const unitById = Object.fromEntries(toItems(units).map((row) => [row.unit_id, row]));

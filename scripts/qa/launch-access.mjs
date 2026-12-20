@@ -11,6 +11,11 @@ export async function publicExample(insert) {
   await demo("Supplier", {
     supplier_code,
     pipeline_stage: "live",
+    supplier_type: "factory",
+    city: "Shenzhen",
+    production_lines: 3,
+    staff_count: 80,
+    verification_score: 86,
     category_codes: [category_code],
     visit_date: "2025-01-01",
     checks_passed: ["Private staff notes"],
@@ -152,5 +157,13 @@ export async function verifyAccess(origin) {
   assert.equal(order.timeline.length, 8);
   assert.doesNotMatch(JSON.stringify(order), /inspection_report_url|note|commission/);
   assert.equal((await buyer(filter("Order", { order_no: "OTHER-USER" }))).items.length, 0);
+  const demoOrders = filter("Order", { order_no: "DEMO-ORDER" });
+  const [fixture] = (await request("staff", demoOrders)).items;
+  assert.equal(fixture.is_demo, true);
+  assert.deepEqual((await buyer(demoOrders)).items, []);
+  await buyer({ op: "get", entity: "Order", args: [fixture.id] }, 404);
+  const mine = await buyer({ op: "list", entity: "SampleRequest", args: [{ limit: 5 }] });
+  assert.equal(mine.items.length, 2);
+  assert.ok(mine.items.every((row) => !row.is_demo && row.user_email === "buyer@example.test"));
   console.log("PASS Sign-in, account links, browser access and staff boundaries");
 }

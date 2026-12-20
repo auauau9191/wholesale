@@ -14,7 +14,12 @@ function Panel({ index, pieces, bars }) {
     <div className="flex h-full flex-col bg-ink text-ground">
       <div className="relative min-h-0 flex-1">
         <Crossfade stateKey={index} duration={1.6} fill>
-          <div className="flex h-full items-center justify-center overflow-y-auto p-5 md:p-8">
+          <div
+            role="region"
+            aria-label="Sourcing example"
+            tabIndex={0}
+            className="flex h-full flex-col items-center overflow-y-auto p-5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 md:p-8 [&>*]:my-auto [&>*]:shrink-0"
+          >
             {pieces[index]}
           </div>
         </Crossfade>
@@ -37,13 +42,13 @@ export default function HeroSplit({ data }) {
     <SampleTracker key="tracker" data={data} />,
     <OrderCard key="order" data={data} />,
   ];
-  const shelfLine = unit ? `Unit ${unit.label} · shelf ${unit.shelf}, Australia` : "Unit · shelf, Australia";
+  const shelfLine = unit ? `Unit ${unit.label} · shelf ${unit.shelf}, Australia` : "Example sample tag";
   const shipLine = `Ships in ${settings.dispatchDays} business days`;
   const bars = [
     [shelfLine, shipLine],
     [supplier ? `Supplier ${supplier.code} · ${supplier.city}` : "Supplier", `Filmed ${formatDayMonthYear(supplier?.filmed)}`],
     [shelfLine, shipLine],
-    ["Order WS-0142", `Locked to unit ${unit?.label ?? "—"} · spec ${spec?.rev ?? "—"}`],
+    ["Example order", unit && spec ? `Locked to unit ${unit.label} · spec ${spec.rev}` : "Sample approval required"],
   ];
 
   return (

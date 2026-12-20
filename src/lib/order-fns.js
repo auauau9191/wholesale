@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { historyScope } from "./memberHistory.server.js";
+import { singleRow } from "./catalogueEvidence.server.js";
 import { requireUser } from "@/lib/auth-middleware";
 import { toItems } from "@/services/paging";
 import { fail, loadProfile, loadSettings } from "@/lib/samples.server";
@@ -111,9 +113,9 @@ export const createOrder = createServerFn({ method: "POST" })
     return forMember(order);
   });
 
-async function withProductNames(db, orders) {
+async function withProductNames(db, orders, is_demo) {
   const ids = [...new Set(orders.map((row) => row.product_id))];
-  const products = ids.length ? toItems(await db.entities.Product.filter({ product_id: { $in: ids } }, { limit: 100 })) : [];
+  const products = ids.length ? toItems(await db.entities.Product.filter({ product_id: { $in: ids }, is_demo }, { limit: 100 })) : [];
   const names = Object.fromEntries(products.map((row) => [row.product_id, row.name]));
   return orders.map((row) => ({ ...forMember(row), product_name: names[row.product_id] ?? row.product_id }));
 }
@@ -122,8 +124,9 @@ export const getMyOrders = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     const db = context.getBase44().asServiceRole;
-    const orders = toItems(await db.entities.Order.filter({ user_email: context.user.email }, { sort: "-created_date", limit: 50 }));
-    return withProductNames(db, orders);
+    const scope = await historyScope(db, context.user.email);
+    const orders = toItems(await db.entities.Order.filter(scope, { sort: "-created_date", limit: 50 }));
+    return withProductNames(db, orders, scope.is_demo);
   });
 
 export const getMyOrder = createServerFn({ method: "GET" })
@@ -131,9 +134,10 @@ export const getMyOrder = createServerFn({ method: "GET" })
   .validator(z.object({ order_no: z.string().trim().min(1).max(20) }))
   .handler(async ({ data, context }) => {
     const db = context.getBase44().asServiceRole;
-    const order = await first(db.entities.Order.filter({ order_no: data.order_no, user_email: context.user.email }, { limit: 1 }));
+    const scope = await historyScope(db, context.user.email);
+    const order = await singleRow(db.entities.Order, { ...scope, order_no: data.order_no });
     if (!order) return null;
-    const [named] = await withProductNames(db, [order]);
+    const [named] = await withProductNames(db, [order], scope.is_demo);
     return named;
   });
 

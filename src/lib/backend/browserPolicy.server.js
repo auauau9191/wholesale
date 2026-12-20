@@ -1,3 +1,4 @@
+import { scopedHistoryRead } from "../memberHistory.server.js";
 import { ENTITIES } from "./schema.js";
 import { catalogueFilm, recordedChecks } from "../catalogueEvidence.server.js";
 import { ORDER_STATUS } from "../orderStatus.js";
@@ -162,7 +163,10 @@ export async function browserOperation(client, body) {
     }
     checkQuery(op, args, allowed);
   }
-  const data = await client.entities[name][op](...args);
+  const personal = !staff && ["Order", "SampleRequest", "CreditLedger"].includes(name);
+  const data = personal
+    ? await scopedHistoryRead(client, name, user.email, op, args)
+    : await client.entities[name][op](...args);
   if (staff) return data;
   const project = (row) => memberRecord(name, row);
   if (Array.isArray(data)) return data.map(project);

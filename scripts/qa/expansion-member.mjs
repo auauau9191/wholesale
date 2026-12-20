@@ -168,19 +168,6 @@ try {
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 404, json: {} });
     return route.continue();
   });
-  await page.addInitScript(
-    (user) =>
-      localStorage.setItem(
-        "wholesale-auth",
-        JSON.stringify({
-          access_token: "local-test",
-          refresh_token: "fixture",
-          user,
-          expires_at: Math.floor(Date.now() / 1000) + 3600,
-        }),
-      ),
-    user,
-  );
   const snapshots = new Map();
   async function capture(name) {
     for (const width of [390, 1440]) {
@@ -203,6 +190,35 @@ try {
     });
     snapshots.set("/" + name + ".html", html);
   }
+  if (preview) {
+    // Render the public example anonymously before installing the test login.
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto(origin + "/", { waitUntil: "networkidle" });
+      await page.getByRole("link", { name: "Sign in", exact: true }).first().waitFor();
+      const text = await page.locator("body").innerText();
+      assert.match(text, /Example phone case/);
+      assert.doesNotMatch(text, /PRIVATE|Private staff notes|private@example\.test/);
+      assert.deepEqual(errors, []);
+    }
+    await capture("home");
+    await page.getByRole("button", { name: "Spec sheet", exact: true }).click();
+    await page.getByText("A signed specification is unavailable for this product revision.").waitFor();
+    await capture("home-spec");
+  }
+  await page.addInitScript(
+    (user) =>
+      localStorage.setItem(
+        "wholesale-auth",
+        JSON.stringify({
+          access_token: "local-test",
+          refresh_token: "fixture",
+          user,
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+        }),
+      ),
+    user,
+  );
   if (preview) await exercisePreview(page, origin, capture, identity);
   else {
     assert.equal((await fetch(origin + "/api/member-preview")).status, 404);

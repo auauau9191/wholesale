@@ -74,12 +74,10 @@ export default function Prices({ settings }) {
             <p className="text-body font-medium">{group.title}</p>
             <dl className="mt-3 divide-y divide-ink/15">
               {group.rows.map(([label, price, note]) => (
-                <div key={label} className="py-4">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="text-lead">{label}</dt>
-                    <dd className="shrink-0 text-lead tabular">{price}</dd>
-                  </div>
-                  <p className="mt-1 text-body leading-[20px] text-ink-soft">{note}</p>
+                <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-4">
+                  <dt className="text-lead">{label}</dt>
+                  <dd className="text-right text-lead tabular">{price}</dd>
+                  <dd className="col-span-2 mt-1 text-body leading-[20px] text-ink-soft">{note}</dd>
                 </div>
               ))}
             </dl>

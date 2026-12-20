@@ -119,6 +119,18 @@ export async function preparePreview(db, records, user) {
     { request_no: "REQ-2", user_email: user.email, product_id: "P2", status: "requested" },
     { request_no: "OTHER-USER", user_email: "other@example.test", product_id: "P1", status: "requested" },
   ]);
+  await insert("SampleRequest", [
+    {
+      request_no: "DEMO-REQUEST",
+      user_email: user.email,
+      product_id: "P1",
+      status: "dispatched",
+      is_demo: true,
+      carrier: "DEMO-CARRIER",
+      tracking_number: "DEMO-TRACKING",
+      created_date: "2026-05-01T00:00:00Z",
+    },
+  ]);
   await seedOrders(insert, user);
   await publicExample(insert);
   const actors = await accessFixture(db, user);
@@ -165,6 +177,15 @@ export async function exercisePreview(page, origin, capture, identity) {
   await page.getByText("spec R2 · signature unconfirmed", { exact: true }).waitFor();
   await capture("unconfirmed");
   console.log("PASS Current signature and older signed revision on the existing member product page");
+  for (const [path, expected] of [
+    ["/orders", "WS-1042"],
+    ["/samples", "Brushed steel milk jug"],
+  ]) {
+    await page.goto(origin + path, { waitUntil: "networkidle" });
+    const history = await page.locator("body").innerText();
+    assert.ok(history.includes(expected), path);
+    assert.doesNotMatch(history, /DEMO-|OTHER-USER|Private staff notes|PRIVATE-SHELF/);
+  }
   const writes = [];
   page.on("request", (r) => {
     if (r.method() !== "GET" && !(r.url() === origin + "/api/db" && r.postDataJSON().op === "me"))

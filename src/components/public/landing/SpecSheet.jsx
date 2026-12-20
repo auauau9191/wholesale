@@ -3,7 +3,16 @@ import { formatDayMonthYear } from "@/lib/format";
 /** The spec sheet: the revision the order is locked to. */
 export default function SpecSheet({ data }) {
   const { spec, product, unit } = data;
-  if (!spec) return null;
+  if (!spec) {
+    return (
+      <div className="bg-paper p-5 text-ink md:p-8">
+        <h3 className="text-lead font-medium">Spec sheet</h3>
+        <p className="mt-2 text-body text-ink-soft">
+          A signed specification is unavailable for this product revision.
+        </p>
+      </div>
+    );
+  }
   const rows = [
     ["Revision", spec.rev],
     ["Signed", formatDayMonthYear(spec.signed)],
