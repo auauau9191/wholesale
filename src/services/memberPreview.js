@@ -17,11 +17,12 @@ export function watchMemberSession(reset) {
   };
 }
 
-export async function readMemberPreview(viewer, signal) {
+export async function readMemberPreview(viewer, signal, section = "catalogue") {
   const token = await getFreshAccessToken();
   const denied = (status) => Object.assign(new Error("Preview unavailable"), { status });
   if (!token) throw denied(401);
-  const response = await fetch("/api/member-preview", {
+  const path = section === "orders" ? "/api/member-preview?section=orders" : "/api/member-preview";
+  const response = await fetch(path, {
     signal,
     cache: "no-store",
     redirect: "error",

@@ -1,4 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Go } from "./Go";
+import { Orders } from "./Orders";
+import { Account, SaveProduct, Shortlist, Supplier } from "./MemberOverview";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, Plus, Search } from "lucide-react";
 
@@ -22,14 +24,6 @@ const evidence = (item) =>
   item.spec
     ? item.revision + " · signed " + date(item.spec.signed)
     : (item.revision ? item.revision + " · " : "") + "Signature unconfirmed";
-
-function Go({ view = "catalogue", id, children, ...props }) {
-  return (
-    <Link to="/member-preview" search={{ view, id }} {...props}>
-      {children}
-    </Link>
-  );
-}
 
 function ProductLink({ item }) {
   return (
@@ -93,7 +87,7 @@ function Intro({ products }) {
 
 const initial = { q: "", code: "", ready: false, page: 1 };
 
-function Catalogue({ products, selection, filters, setFilters }) {
+function Catalogue({ products, selection, filters, setFilters, saved }) {
   const { q, code, ready, page } = filters;
   const change = (patch) => setFilters({ ...filters, ...patch, page: 1 });
   const categories = [...new Map(products.map((p) => [p.code, p.category]))].sort((a, b) =>
@@ -162,6 +156,7 @@ function Catalogue({ products, selection, filters, setFilters }) {
                 " products"
               : "No products"}
           </p>
+          <Go view="saved">My shortlist ({saved.items.length}) →</Go>
           <Go view="compare">
             Compare {selection.items.length} of {limit} →
           </Go>
@@ -247,7 +242,7 @@ function Facts({ item }) {
   );
 }
 
-function Listing({ item, selection }) {
+function Listing({ item, selection, saved }) {
   if (!item)
     return (
       <div className="mp-page">
@@ -264,9 +259,16 @@ function Listing({ item, selection }) {
           {item.category} · {item.id}
         </p>
         <div className="mp-tools">
+          <SaveProduct item={item} saved={saved} />
+          <Go view="saved">My shortlist ({saved.items.length}) →</Go>
+        </div>
+        <div className="mp-tools">
           <Toggle item={item} selection={selection} />
           <Go view="compare">Compare ({selection.items.length}) →</Go>
         </div>
+        <Go view="supplier" id={item.supplier}>
+          Supplier {item.supplier} and visit checks →
+        </Go>
         <Facts item={item} />
       </section>
       <section className="mp-stock mp-page">
@@ -400,11 +402,20 @@ function Samples({ requests }) {
   );
 }
 
-export function MemberDesk({ data, search, refreshing, refresh, logout }) {
+export function MemberDesk({ data, search, history, refreshing, refresh, logout }) {
+  const [orderFilters, setOrderFilters] = useState({ q: "", group: "", page: 1 });
+  const [bookmarks, setBookmarks] = useState([]);
   const [ids, setIds] = useState([]);
   const [filters, setFilters] = useState(initial);
   const { view, id } = search;
   const { products, requests } = data;
+  const saved = {
+    items: products.filter((p) => bookmarks.includes(p.id)),
+    toggle: (id) =>
+      setBookmarks((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id])),
+    clear: () => setBookmarks([]),
+  };
+  const ordersChecked = ["orders", "order", "account"].includes(view) && history.data && !history.isError;
   const main = useRef(null);
   useEffect(() => {
     main.current.focus({ preventScroll: true });
@@ -431,25 +442,44 @@ export function MemberDesk({ data, search, refreshing, refresh, logout }) {
           <Go view="samples" aria-current={view === "samples" ? "page" : undefined}>
             My samples
           </Go>
+          <Go view="orders" aria-current={["order", "orders"].includes(view) ? "page" : undefined}>
+            Orders
+          </Go>
         </nav>
         <button onClick={logout}>Sign out</button>
       </header>
       <aside className="mp-context" aria-label="Preview status">
+        <Go view="account" aria-current={view === "account" ? "page" : undefined}>
+          My account
+        </Go>
         <span>{data.demo ? "Demo · " : ""}Read-only preview</span>
         <button onClick={refresh} disabled={refreshing}>
           {refreshing ? "Refreshing…" : "Refresh"}
         </button>
       </aside>
       <main ref={main} tabIndex={-1}>
-        {view === "catalogue" && <Catalogue {...{ products, selection, filters, setFilters }} />}
-        {view === "product" && <Listing item={products.find((p) => p.id === id)} selection={selection} />}
+        {view === "catalogue" && <Catalogue {...{ products, selection, filters, setFilters, saved }} />}
+        {view === "account" && <Account {...{ data, history, saved }} />}
+        {view === "supplier" && (
+          <Supplier supplier={data.suppliers.find((s) => s.code === id)} {...{ products, saved }} />
+        )}
+        {view === "saved" && <Shortlist saved={saved} />}
+        {view === "product" && (
+          <Listing item={products.find((p) => p.id === id)} selection={selection} saved={saved} />
+        )}
         {view === "compare" && <Comparison selection={selection} />}
         {view === "samples" && <Samples requests={requests} />}
+        {["orders", "order"].includes(view) && (
+          <Orders {...{ history, search, products }} filters={orderFilters} setFilters={setOrderFilters} />
+        )}
       </main>
       <footer>
-        Stock checked{" "}
-        {new Date(data.checkedAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })} ·
-        Local time
+        {ordersChecked ? "Orders checked " : "Catalogue checked "}
+        {new Date(ordersChecked ? history.data.checkedAt : data.checkedAt).toLocaleString("en-AU", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })}{" "}
+        · Local time
       </footer>
     </>
   );

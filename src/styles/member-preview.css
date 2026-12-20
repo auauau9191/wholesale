@@ -504,3 +504,163 @@
     display: inline;
   }
 }
+
+.mp-order-filters {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+  margin-block: 32px;
+}
+.mp-orders {
+  border-top: 2px solid;
+}
+.mp-orders li {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 0.9fr 1fr;
+  align-items: center;
+  gap: 12px 4%;
+  padding-block: 20px;
+  border-bottom: 1px solid;
+}
+.mp-orders li > p {
+  text-align: right;
+}
+.mp-order-detail h1 {
+  font-size: clamp(42px, 4.5vw, 82px);
+}
+.mp-order-detail h3 {
+  font-size: 1.4em;
+  font-weight: 600;
+}
+.mp-order-detail dl {
+  margin-top: 1em;
+}
+.mp-order-detail dt {
+  max-width: 55%;
+}
+.mp-order-detail .mp-stock p {
+  font-size: 1.08em;
+  max-width: 46ch;
+}
+.mp-order-detail .mp-stock .mp-source {
+  font-size: 0.95em;
+  color: #eef0f0;
+}
+.mp-freight h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--stripe);
+}
+.mp-events {
+  margin-top: 1em;
+}
+.mp-events li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid;
+}
+.mp-events li:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--stripe);
+}
+.mp-events time {
+  margin-left: auto;
+  text-align: right;
+}
+@media (max-width: 799px) {
+  .mp-orders li {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mp-orders li > div:first-child {
+    grid-area: 1/1;
+  }
+  .mp-orders li > div:last-child {
+    grid-area: 1/2;
+  }
+}
+@media (max-width: 620px) {
+  .mp .mp-order-filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-block: 18px;
+  }
+  .mp-orders li > p {
+    grid-area: 2/2;
+  }
+  .mp-orders li > div:last-child {
+    text-align: right;
+  }
+}
+@media (max-width: 379px) {
+  .mp-header nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 14px;
+  }
+}
+
+.mp .mp-save {
+  text-decoration: none;
+  min-width: 84px;
+  border: 1px solid;
+  padding: 6px 10px;
+}
+.mp .mp-save[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.mp-profile section:nth-child(2) {
+  background: var(--paper) url("../../docs/rebuild/concepts-r3/tex/paper.png");
+}
+.mp-profile h2 {
+  margin: 1em 0 0.6em;
+}
+.mp-profile dl {
+  margin-top: 24px;
+}
+.mp-checks {
+  list-style: disc;
+  padding-left: 1.2em;
+}
+.mp-checks li {
+  margin: 10px 0;
+}
+.mp-models li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  border-top: 1px solid;
+  padding: 18px 0;
+}
+.mp-models h2 {
+  margin: 0;
+}
+.mp-activity a {
+  display: flex;
+  justify-content: flex-start;
+  font-size: 1.3em;
+  margin-top: 24px;
+  border-top: 1px solid;
+  padding-block: 12px;
+}
+.mp-activity h2 {
+  font-size: clamp(36px, 3.5vw, 68px);
+  margin-top: 0;
+}
+@media (max-width: 480px) {
+  .mp-context {
+    gap: 8px;
+  }
+  .mp-context > span {
+    text-align: center;
+  }
+  .mp-context a,
+  .mp-context button {
+    flex: none;
+  }
+}

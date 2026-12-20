@@ -1,3 +1,4 @@
+import { seedOrders, verifyOrders, exerciseOrders } from "./member-orders.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
@@ -27,12 +28,25 @@ export async function preparePreview(db, records, user) {
     );
   };
   await insert("User", [{ ...user, auth_id: "auth-test", membership_active: true }]);
-  await insert("MemberProfile", [{ ...records.MemberProfile[0], payment_status: "settled" }]);
+  await insert("MemberProfile", [
+    { ...records.MemberProfile[0], payment_status: "settled", plan: "annual", phone: "PRIVATE" },
+  ]);
   await insert("Category", records.Category);
   await insert("Hub", records.Hub);
   await insert(
     "Supplier",
-    records.Supplier.map((s) => ({ ...s, contact_email: "private@example.test", visit_date: "2025-01-13" })),
+    records.Supplier.map((s) => ({
+      ...s,
+      contact_email: "private@example.test",
+      visit_date: "2025-01-13",
+      filmed_date: "2025-01-15",
+      checks_passed: [
+        "Private staff notes",
+        "Own quality control before packing",
+        "Production lines match the price list",
+      ],
+      video_url: "https://example.test/private",
+    })),
   );
   const names = [
     "Brushed steel milk jug",
@@ -96,6 +110,7 @@ export async function preparePreview(db, records, user) {
     { request_no: "REQ-2", user_email: user.email, product_id: "P2", status: "requested" },
     { request_no: "OTHER-USER", user_email: "other@example.test", product_id: "P1", status: "requested" },
   ]);
+  await seedOrders(insert, user);
   const identity = createServer((req, res) => {
     if (req.url !== "/auth/v1/user" || req.headers.authorization !== "Bearer local-test") {
       res.writeHead(401);
@@ -126,7 +141,9 @@ export async function exercisePreview(page, origin, capture, identity) {
   assert.equal(result.products.length, 360);
   assert.equal(result.products.at(-1).samples, 360);
   assert.equal(result.requests.length, 2);
-  assert.doesNotMatch(JSON.stringify(result), /OTHER-USER|UNIT-|PRIVATE-SHELF|example.test/);
+  assert.doesNotMatch(JSON.stringify(result), /OTHER-USER|UNIT-|PRIVATE|Private staff notes|example.test/);
+  assert.ok(!("orders" in result));
+  await verifyOrders(api);
   const writes = [];
   page.on("request", (r) => {
     if (r.method() !== "GET" && !(r.url() === origin + "/api/db" && r.postDataJSON().op === "me"))
@@ -154,6 +171,14 @@ export async function exercisePreview(page, origin, capture, identity) {
   await visible("Brisbane · Forest");
   await visible("R2 · signed 2 Apr 2025");
   await capture("listing");
+  await button("Save Brushed steel milk jug to shortlist").click();
+  await link("Supplier S1 and visit checks →").click();
+  await visible("Own quality control before packing");
+  await capture("profile");
+  await link("My shortlist (1) →").click();
+  await visible("1 saved");
+  await capture("shortlist");
+  await link("Brushed steel milk jug").click();
   await button("Compare Brushed steel milk jug P1").click();
   await link("← Catalogue").click();
   await visible("1–1 of 1 products");
@@ -168,6 +193,17 @@ export async function exercisePreview(page, origin, capture, identity) {
   await visible("3 of 4 selected for this session");
   await button("Clear comparison").click();
   await visible("0 of 4 selected for this session");
+  await link("My account").click();
+  await visible("Annual");
+  await visible("The Brisbane arrival estimate has passed.");
+  await visible("1 awaiting a decision · 1 overdue");
+  await capture("account");
+  await link("Order WS-1042 →").click();
+  await visible("At sea");
+  await exerciseOrders(page, capture, { link, visible, button });
+  await link("Catalogue").click();
+  await link("My shortlist (0) →").click();
+  await visible("0 saved");
   await link("My samples").click();
   await visible("Test carrier · LOCAL-123");
   await capture("samples");
@@ -193,6 +229,6 @@ export async function exercisePreview(page, origin, capture, identity) {
   assert.equal(await page.getByText("Test carrier · LOCAL-123").count(), 0);
   assert.deepEqual(writes, []);
   console.log(
-    "PASS built member preview · 40 categories, 120 suppliers, 360 products, 360 matching units, comparison, history, offline and outage recovery, cross-tab sign-out",
+    "PASS built member preview · 40 categories, 120 suppliers, 360 products, 360 matching units, shortlist, supplier checks, account, 114 orders, shipment isolation, comparison, history, offline and outage recovery, cross-tab sign-out",
   );
 }

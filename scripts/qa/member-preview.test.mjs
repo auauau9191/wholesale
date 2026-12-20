@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { memberOrders } from "../../src/lib/memberOrders.server.js";
 import { memberPreview, memberPreviewResponse } from "../../src/lib/memberPreview.server.js";
 
 const day = "2026-12-20";
@@ -48,6 +49,7 @@ function fixture() {
     SpecRevision: [{ ...spec }],
     SampleUnit: [{ ...unit }],
     SampleRequest: [],
+    Order: [],
   };
   const reads = [];
   const entities = Object.fromEntries(
@@ -231,4 +233,172 @@ test("sample history stays bound to the buyer and demo partition, including arch
     demo.requests.map((r) => r.number),
     ["DEMO"],
   );
+});
+
+const orderTime = "2026-12-20T12:00:00.000Z";
+function orderFixture() {
+  const f = fixture();
+  const order = {
+    id: "internal",
+    order_no: "WS-1",
+    user_email: f.user.email,
+    is_demo: false,
+    product_id: "P1",
+    status: "shipped",
+    delivery_route: "via_SYD",
+    container_no: "CNT-9",
+    quantity: 500,
+    created_date: "2026-10-21T08:30:00Z",
+    spec_revision: "R1",
+    approved_unit_id: "PRIVATE",
+    total_aud: 1000,
+    inspection_report_url: "https://example.test/PRIVATE",
+    timeline: [],
+  };
+  const leg = {
+    id: order.id,
+    order_no: order.order_no,
+    delivery_route: order.delivery_route,
+    container_no: order.container_no,
+    eta: "2026-12-22",
+    etd: "2026-12-15",
+    status: "at_sea",
+    notes: "PRIVATE",
+  };
+  f.tables.Order.push(order);
+  const calls = [];
+  f.db.memberFreight = async (demo, ids) => {
+    calls.push({ demo, ids });
+    return [leg];
+  };
+  return { ...f, order, leg, calls, history: () => memberOrders(f.db, f.user, false, orderTime) };
+}
+
+test("order data is requested separately and has the same membership and demo boundary", async () => {
+  const { order, db, reads, tables, user, calls, load } = orderFixture();
+  tables.Order.push(
+    { ...order, user_email: "someone@example.test", order_no: "PRIVATE" },
+    { ...order, is_demo: true, order_no: "PRIVATE" },
+  );
+  assert.equal((await load()).orders, undefined);
+  assert.ok(!reads.includes("Order"));
+  const response = await memberPreview(db, day, "orders");
+  assert.equal(response.orders.length, 1);
+  assert.equal(response.orders[0].revision, "R1");
+  assert.deepEqual(calls, [{ demo: false, ids: ["internal"] }]);
+  assert.doesNotMatch(
+    JSON.stringify(response),
+    /PRIVATE|internal|example.test|total_aud|unit_id|inspection_report/,
+  );
+  user.membership_active = false;
+  await assert.rejects(() => memberPreview(db, day, "orders"), { status: 403 });
+  assert.equal(calls.length, 1);
+});
+
+test("all order pages are read and duplicate or absent references cannot link a shipment", async () => {
+  const { history, order, calls, tables } = orderFixture();
+  for (let i = 0; i < 201; i++)
+    tables.Order.push({ ...order, id: "id" + i, order_no: "WS-" + (i + 2), status: "delivered" });
+  tables.Order.push({ ...order, order_no: " WS-1 " }, { ...order, order_no: "" });
+  const { orders } = await history();
+  assert.equal(orders.length, 204);
+  assert.equal(orders.filter((o) => !o.unique).length, 3);
+  assert.ok(orders.every((o) => !o.shipment));
+  assert.deepEqual(calls, []);
+});
+
+test("timeline keeps both failed checks in date order with no notes, false delivery or invented refund", async () => {
+  const { order, history } = orderFixture();
+  order.status = "cancelled";
+  order.timeline = [
+    { at: "2026-12-20T11:00:00Z", status: "cancelled", note: "refund deposit" },
+    { at: "2026-12-19", status: "inspection_failed", note: "PRIVATE" },
+    { at: "2026-12-18T10:30:00+11:00", status: "inspection_failed" },
+    { at: "2026-04-31", status: "inspection_passed" },
+    { at: "2026-12-19", status: "delivered" },
+    { at: "2026-12-21", status: "balance_received" },
+    { at: "2026-12-19", status: "PRIVATE" },
+    null,
+  ];
+  const [item] = (await history()).orders;
+  assert.deepEqual(
+    item.timeline.map((e) => e.label),
+    ["Inspection failed", "Inspection failed", "Cancelled"],
+  );
+  assert.equal(item.timeline[0].at, "2026-12-17T23:30:00.000Z");
+  assert.equal(item.shipment, null);
+  assert.doesNotMatch(JSON.stringify(item), /PRIVATE|refund|CNT-9/);
+});
+
+test("only the exact dispatched hub order receives a shipment, including after reference or route changes", async () => {
+  for (const patch of [
+    { delivery_route: "direct" },
+    { delivery_route: "via_BNE" },
+    { status: "cancelled" },
+    { status: "delivered" },
+    { status: "inspection_failed" },
+    { status: "__proto__" },
+    { container_no: "changed" },
+    { order_no: "WS-2" },
+  ]) {
+    const { order, history } = orderFixture();
+    Object.assign(order, patch);
+    assert.equal((await history()).orders[0].shipment, null);
+  }
+});
+
+test("bookings and late estimates cannot mark arrival, clearance or customer delivery", async () => {
+  const { leg, history } = orderFixture();
+  const read = async () => (await history()).orders[0];
+  leg.status = "booked";
+  assert.equal((await read()).shipment.etd, leg.etd);
+  leg.status = "at_sea";
+  leg.eta = "2026-12-19";
+  assert.equal((await read()).shipment.estimatePassed, true);
+  assert.equal((await read()).shipment.etd, null);
+  leg.eta = "2026-12-10";
+  assert.equal((await read()).shipment.eta, null);
+  leg.eta = "2026-12-29";
+  for (const status of ["arrived", "cleared", "unpacked"]) {
+    leg.status = status;
+    const item = await read();
+    assert.equal(item.shipment.eta, null);
+    assert.equal(item.shipment.hub, "Sydney");
+    assert.equal(item.label, "Shipped");
+  }
+  leg.status = "delivered";
+  assert.equal((await read()).shipment, null);
+});
+
+test("freight outage hides estimates but authentication failures fail the whole read", async () => {
+  const { db, history } = orderFixture();
+  db.memberFreight = async () => {
+    throw new Error("PRIVATE");
+  };
+  const data = await history();
+  assert.equal(data.trackingUnavailable, true);
+  assert.equal(data.orders[0].shipment, null);
+  assert.equal(data.orders[0].label, "Shipped");
+  db.memberFreight = async () => {
+    throw Object.assign(new Error("PRIVATE"), { status: 403 });
+  };
+  await assert.rejects(history, { status: 403 });
+});
+
+test("dated supplier checklist and membership summaries omit unrecognised notes and private account fields", async () => {
+  const { tables, load } = fixture();
+  const [s] = tables.Supplier;
+  s.checks_passed = ["Agreed to the visit and the film", "PRIVATE", "Agreed to the visit and the film"];
+  s.video_url = "https://example.test/PRIVATE";
+  s.filmed_date = "2026-11-11";
+  Object.assign(tables.MemberProfile[0], { plan: "annual", phone: "PRIVATE", abn: "PRIVATE" });
+  const missing = await load();
+  assert.deepEqual(missing.suppliers[0].checks, []);
+  assert.equal(missing.suppliers[0].filmed, null);
+  s.visit_date = "2026-11-01";
+  const valid = await load();
+  assert.deepEqual(valid.suppliers[0].checks, ["Agreed to the visit and the film"]);
+  assert.equal(valid.suppliers[0].filmed, "2026-11-11");
+  assert.deepEqual(valid.account, { plan: "Annual", paidUntil: day });
+  assert.doesNotMatch(JSON.stringify(valid), /PRIVATE|example.test/);
 });

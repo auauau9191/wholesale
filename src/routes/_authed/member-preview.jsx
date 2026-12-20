@@ -11,8 +11,15 @@ export const Route = createFileRoute("/_authed/member-preview")({
     meta: [{ title: "Member preview · Lotwise" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   validateSearch: (search) => ({
-    view: ["product", "compare", "samples"].includes(search.view) ? search.view : "catalogue",
-    id: search.view === "product" && typeof search.id === "string" ? search.id : undefined,
+    view: ["product", "compare", "samples", "orders", "order", "account", "supplier", "saved"].includes(
+      search.view,
+    )
+      ? search.view
+      : "catalogue",
+    id:
+      ["product", "order", "supplier"].includes(search.view) && typeof search.id === "string"
+        ? search.id
+        : undefined,
   }),
   component: Preview,
 });
@@ -48,9 +55,21 @@ function Session({ viewer, search }) {
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
   });
-  const status = result.error?.status;
+  const needsOrders = ["orders", "order", "account"].includes(search.view);
+  const history = useQuery({
+    queryKey: ["member-orders", viewer],
+    queryFn: ({ signal }) => readMemberPreview(viewer, signal, "orders"),
+    enabled: needsOrders && !expired && online,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+  });
+  const status = result.error?.status ?? (needsOrders ? history.error?.status : null);
+  const wrongProfile = needsOrders && history.data && result.data && history.data.demo !== result.data.demo;
   const message =
-    expired || status === 401
+    expired || wrongProfile || status === 401
       ? "Your session changed. Sign in again to view this account."
       : !online
         ? "You’re offline. Reconnect to check the catalogue."
@@ -87,8 +106,12 @@ function Session({ viewer, search }) {
         <MemberDesk
           data={result.data}
           search={search}
-          refreshing={result.isFetching}
-          refresh={() => result.refetch()}
+          history={history}
+          refreshing={result.isFetching || (needsOrders && history.isFetching)}
+          refresh={() => {
+            result.refetch();
+            if (needsOrders) history.refetch();
+          }}
           logout={logout}
         />
       )}

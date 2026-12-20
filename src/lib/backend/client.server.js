@@ -3,6 +3,7 @@
 import { env as workerEnv } from "cloudflare:workers";
 import { createConnection, entityApi, ENTITIES, httpError } from "@/lib/backend/db.server";
 import { matches, reduceRule, toQuery, USER_RULES } from "@/lib/backend/rules";
+import { memberFreight } from "@/lib/backend/memberFreight.server";
 import { sendEmail } from "@/lib/backend/email.server";
 
 export function serverEnv(name) {
@@ -164,6 +165,7 @@ export function createClientFromRequest(request) {
       },
     },
     entities: scopedEntities,
+    memberFreight: async (demo, ids) => memberFreight(service.conn, await me(), demo, ids),
     integrations: service.integrations,
     asServiceRole: { entities: service.entities, integrations: service.integrations, aiGateway: service.aiGateway },
     end: service.end,

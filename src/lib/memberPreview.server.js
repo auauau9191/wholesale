@@ -1,14 +1,11 @@
+import { CHECKS } from "./supplier-rules.js";
+import { memberOrders } from "./memberOrders.server.js";
+import { calendarDate as date } from "./memberDates.js";
 import { catalogueRows } from "../services/cataloguePages.js";
 import { fail, today } from "./samples.server.js";
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const positive = (value) => (Number.isSafeInteger(value) && value > 0 ? value : null);
-
-function date(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text(value))) return null;
-  const instant = new Date(value);
-  return Number.isFinite(instant.getTime()) && instant.toISOString().slice(0, 10) === value ? value : null;
-}
 
 function hasDocument(value) {
   try {
@@ -29,6 +26,23 @@ function unique(rows, key) {
   }
   return result;
 }
+// Accept only known checklist wording. Imported rows predate the current
+// console checklist. Never return arbitrary free text or private video URLs.
+const visitChecks = [
+  ...CHECKS,
+  "Business licence matches the factory name",
+  "Export records for the last 2 years",
+  "Production lines seen running",
+  "QC bench with written checks",
+  "Packing area and carton marks",
+  "Owner interviewed on camera",
+];
+const plans = new Map([
+  ["starter_quarter", "Starter quarter"],
+  ["monthly", "Monthly"],
+  ["annual", "Annual"],
+]);
+
 const specKey = (id, revision) => JSON.stringify([id, revision]);
 
 function specification(row, day) {
@@ -88,7 +102,7 @@ function history(row, products, day) {
 
 // This projection is read-only. Neither an inventory reservation nor a
 // determination that this buyer can claim a sample follows from the counts.
-export async function memberPreview(db, day = today()) {
+export async function memberPreview(db, day = today(), section = "catalogue") {
   const user = await db.auth.me();
   if (!user?.id || !text(user.email)) throw fail("Sign in required", 401);
   if (user.membership_active !== true) throw fail("Active membership required", 403);
@@ -109,6 +123,7 @@ export async function memberPreview(db, day = today()) {
   // Use the caller's scoped entities. Keep legacy demo data separate even
   // when a code or a revision is reused in the same database.
   const demo = profile.is_demo === true;
+  if (section === "orders") return memberOrders(db, user, demo);
   const rows = (type, where = {}, sort = "-created_date") =>
     catalogueRows(e[type], { ...where, is_demo: demo }, sort);
   const categories = unique(await rows("Category", {}, "sort_order"), (r) => text(r.code));
@@ -117,6 +132,7 @@ export async function memberPreview(db, day = today()) {
   const specs = unique(await rows("SpecRevision"), (r) => specKey(text(r.product_id), text(r.revision)));
   const listings = unique(await rows("Product", { status: "live" }, "name"), (r) => text(r.product_id));
   const products = new Map();
+  const profilesByCode = new Map();
   for (const [id, row] of listings) {
     if (!row || !text(row.name)) continue;
     const supplier = suppliers.get(row.supplier_code);
@@ -134,14 +150,31 @@ export async function memberPreview(db, day = today()) {
     const colours = Array.isArray(row.colours)
       ? [...new Set(row.colours.map((c) => text(c?.name)).filter(Boolean))]
       : [];
+    const visit = date(supplier.visit_date) && supplier.visit_date <= day ? supplier.visit_date : null;
+    const type = ["factory", "trading_company"].includes(supplier.supplier_type)
+      ? supplier.supplier_type
+      : "";
+    if (!profilesByCode.has(supplier.supplier_code)) {
+      const film = date(supplier.filmed_date);
+      profilesByCode.set(supplier.supplier_code, {
+        code: supplier.supplier_code,
+        type,
+        visit,
+        filmed: visit && film && film >= visit && film <= day ? film : null,
+        checks:
+          visit && Array.isArray(supplier.checks_passed)
+            ? visitChecks.filter((check) => supplier.checks_passed.includes(check))
+            : [],
+      });
+    }
     products.set(id, {
       id,
       name: text(row.name),
       category: category.name,
       code: category.code,
       supplier: supplier.supplier_code,
-      type: text(supplier.supplier_type),
-      visit: date(supplier.visit_date) && supplier.visit_date <= day ? supplier.visit_date : null,
+      type,
+      visit,
       moq: positive(row.moq),
       days: positive(row.lead_time_days),
       revision,
@@ -179,13 +212,15 @@ export async function memberPreview(db, day = today()) {
   return {
     viewer: user.id,
     demo,
+    account: { plan: plans.get(profile.plan) || null, paidUntil: profile.paid_until },
+    suppliers: [...profilesByCode.values()],
     products: [...products.values()],
     requests,
     checkedAt: new Date().toISOString(),
   };
 }
 
-export async function memberPreviewResponse(enabled, getClient) {
+export async function memberPreviewResponse(enabled, getClient, section) {
   const reply = (status, payload = null) =>
     Response.json(payload, {
       status,
@@ -193,7 +228,7 @@ export async function memberPreviewResponse(enabled, getClient) {
     });
   if (enabled !== true) return reply(404);
   try {
-    return reply(200, await memberPreview(getClient()));
+    return reply(200, await memberPreview(getClient(), today(), section));
   } catch (error) {
     return reply([401, 403].includes(error?.status) ? error.status : 503);
   }

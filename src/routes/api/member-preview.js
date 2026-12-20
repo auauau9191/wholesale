@@ -5,8 +5,12 @@ import { memberPreviewResponse } from "@/lib/memberPreview.server";
 export const Route = createFileRoute("/api/member-preview")({
   server: {
     handlers: {
-      GET: ({ context }) =>
-        memberPreviewResponse(serverEnv("LOTWISE_MEMBER_PREVIEW") === "1", () => context.getBase44()),
+      GET: ({ context, request }) =>
+        memberPreviewResponse(
+          serverEnv("LOTWISE_MEMBER_PREVIEW") === "1",
+          () => context.getBase44(),
+          new URL(request.url).searchParams.get("section"),
+        ),
     },
   },
 });
