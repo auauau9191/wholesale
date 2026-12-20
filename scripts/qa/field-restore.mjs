@@ -100,7 +100,32 @@ export async function restoreDrill(admin, source, stock = false, pilot = false, 
         expansionRows.shortlist.length && expansionRows.decisions.length && expansionRows.observations.length,
       );
       assert.equal((await db.query("select count(*)::int as n from expansion.catalogue")).rows[0].n, 360);
+      assert.ok(
+        expansionRows.plans.length &&
+          expansionRows.recommendations.length &&
+          expansionRows.assessments.length,
+      );
+      for (const table of ["managers", "recommendations", "assessments"]) {
+        await assert.rejects(
+          db.query(
+            "update expansion." +
+              table +
+              " set " +
+              (table === "managers" ? "staff=staff" : "id=id") +
+              " where false",
+          ),
+          { code: "42501" },
+        );
+      }
+      await assert.rejects(
+        db.query("insert into expansion.managers(staff) select id from field.staff where false"),
+        { code: "42501" },
+      );
       for (const table of [
+        "plans",
+        "managers",
+        "recommendations",
+        "assessments",
         "partners",
         "access",
         "sources",

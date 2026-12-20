@@ -25,15 +25,16 @@ function SupplierPage() {
     enabled: Boolean(code),
   });
 
-  const { data: products = [], error: productsError } = useQuery({
+  const { data: products = [], error: productsError, isLoading: loadingProducts } = useQuery({
     queryKey: ["supplier-products", code],
     queryFn: () => listLiveProducts({ supplierCode: code }),
     enabled: Boolean(code),
   });
 
-  const { data: units = [] } = useQuery({
-    queryKey: ["supplier-units", code, products.length],
-    queryFn: () => listUnitsForProducts(products.map((product) => product.product_id)),
+  const ids = products.map((product) => product.product_id);
+  const { data: units, error: unitsError } = useQuery({
+    queryKey: ["supplier-units", code, ids],
+    queryFn: () => listUnitsForProducts(ids),
     enabled: products.length > 0,
   });
 
@@ -135,10 +136,10 @@ function SupplierPage() {
           <LockNotice />
         </div>
 
-        <aside className="space-y-5">
+        <aside aria-labelledby="verification-title" className="space-y-5">
           <section className="rounded-card border border-edge bg-sheet p-5">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-lead font-medium">Verification score</h2>
+              <h2 id="verification-title" className="text-lead font-medium">Verification score</h2>
               <p className="tabular text-lead font-medium">
                 {supplier.verification_score ?? "—"} / 100
               </p>
@@ -151,20 +152,22 @@ function SupplierPage() {
       </div>
 
       <section>
-        <h2 className="text-lead font-medium">Products with samples in Australia</h2>
+        <h2 className="text-lead font-medium">Product catalogue</h2>
         <div className="mt-3 space-y-2">
+          {loadingProducts ? <DataBlock state="loading" /> : null}
           {productsError ? <DataBlock state="error" note={productsError.message} /> : null}
-          {!productsError && products.length === 0 ? (
+          {!loadingProducts && !productsError && products.length === 0 ? (
             <DataBlock
               title="No products live yet."
-              note="Products appear here once their first sample unit reaches a hub."
+              note="Products appear here once they are approved and listed."
             />
           ) : null}
           {products.map((product) => (
             <SupplierProductRow
               key={product.product_id}
               product={product}
-              freeUnits={freeUnits[product.product_id] ?? 0}
+              freeUnits={units && !unitsError ? freeUnits[product.product_id] ?? 0 : null}
+              stockError={Boolean(unitsError)}
             />
           ))}
         </div>

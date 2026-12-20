@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
-export default function SupplierProductRow({ product, freeUnits }) {
+export default function SupplierProductRow({ product, freeUnits, stockError }) {
   const swatch = product.colours?.[0]?.hex ?? "#23290f";
 
   return (
@@ -26,7 +26,7 @@ export default function SupplierProductRow({ product, freeUnits }) {
             freeUnits > 0 ? "text-data" : "text-app-meta",
           ].join(" ")}
         >
-          {freeUnits > 0
+          {stockError ? "Couldn’t check sample availability" : freeUnits == null ? "Checking samples…" : freeUnits > 0
             ? `${freeUnits} sample units available`
             : "No sample units free to send"}
         </span>

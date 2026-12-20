@@ -1,4 +1,5 @@
-import { toItems } from "@/services/paging";
+import { toItems } from "../services/paging.js";
+import { catalogueRows } from "../services/cataloguePages.js";
 
 const OPEN_STATUSES = ["requested", "on_hold", "ready_to_dispatch", "dispatched"];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,21 +66,15 @@ export function lotIsValid(lot, categoryCode, settings) {
 export const PAID_WITH = { join: "join_credit", swap: "swap" };
 
 async function inStockUnits(db, productId, hubOrder) {
-  const units = toItems(
-    await db.entities.SampleUnit.filter({ product_id: productId, status: "in_stock" }, { limit: 200 })
-  );
+  const units = await catalogueRows(db.entities.SampleUnit, { product_id: productId, status: "in_stock" }, "-created_date");
   return units.filter((unit) => !unit.is_master && hubOrder.includes(unit.hub_code));
 }
 
-/** Prefer the colour across hubs in order; else any colour at the first hub that has one. */
+/** A specified colour is required. Only an unspecified request can match any colour. */
 export function pickUnit(units, hubOrder, colour) {
   for (const hub of hubOrder) {
-    const match = units.find((unit) => unit.hub_code === hub && colour && unit.colour === colour);
+    const match = units.find((unit) => unit.hub_code === hub && (!colour || unit.colour === colour));
     if (match) return match;
-  }
-  for (const hub of hubOrder) {
-    const any = units.find((unit) => unit.hub_code === hub);
-    if (any) return any;
   }
   return null;
 }
@@ -97,16 +92,17 @@ export async function checkEligibility(db, email, productId, colour) {
     String(profile.paid_until).slice(0, 10) >= today();
   if (!active) return { result: no("Your membership isn't active yet.") };
 
-  const mine = toItems(await db.entities.SampleRequest.filter({ user_email: email }, { limit: 100 }));
+  const mine = await catalogueRows(db.entities.SampleRequest, { user_email: email }, "-created_date");
   if (mine.some(isOpenRequest)) return { result: no("Decide on your current sample first.") };
 
   const product = toItems(await db.entities.Product.filter({ product_id: productId }, { limit: 1 }))[0];
   if (!product) throw fail("That product doesn't exist.", 404);
 
+  if (product.status !== "live") return { result: no("This product is unavailable for samples.") };
   const hubOrder = await hubOrderFor(db, profile.state);
   const units = await inStockUnits(db, productId, hubOrder);
   const unit = pickUnit(units, hubOrder, colour);
-  if (!unit) return { result: no("No samples in stock — we've asked the supplier for more.") };
+  if (!unit) return { result: no(colour ? "No sample is available in that colour." : "No samples are available.") };
 
   const entries = toItems(await db.entities.CreditLedger.filter({ user_email: email }, { limit: 500 }));
   const { balance, open } = creditLots(entries);

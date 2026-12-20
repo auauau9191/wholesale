@@ -62,7 +62,7 @@ export default function MemberShell({ profile, children }) {
   );
 
   const bottomBar = (
-    <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-sheet md:hidden">
+    <nav aria-label="Member shortcuts" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-sheet md:hidden">
       {BOTTOM.map((item) => (
         <Link
           key={item.to}
@@ -74,7 +74,7 @@ export default function MemberShell({ profile, children }) {
           {item.label}
         </Link>
       ))}
-    </div>
+    </nav>
   );
 
   return (

@@ -58,7 +58,12 @@ const records = {
     status: "live",
     moq: 100,
   })),
-  SampleUnit: list(361, (i) => ({
+  Hub: [
+    { hub_code: "BNE", is_active: true },
+    { hub_code: "SYD", is_active: false },
+  ],
+  SampleUnit: list(362, (i) => ({
+    hub_code: i === 362 ? "SYD" : "BNE",
     id: i,
     product_id: "P360",
     status: "in_stock",
@@ -199,11 +204,13 @@ try {
   assert.equal(await page.locator('a[href*="supplier?code=S"]').count(), 3);
   await capture("category");
   await page.locator('a[href*="supplier?code=S120"]').first().click();
+  await page.getByText("Product catalogue", { exact: true }).waitFor();
   await page.getByText("360 sample units available").waitFor();
+  assert.equal(await page.getByText("No sample units free to send").count(), 2);
   await capture("supplier");
   assert.deepEqual(errors, []);
   console.log(
-    "PASS built member screens browse → final category → supplier with 360 sendable samples and a protected master",
+    "PASS built member screens browse → final category → supplier with 360 sendable samples excluding a master and a closed hub",
   );
   await browser.close();
   // Replay the rendered views for the standard gate. Static assets and link

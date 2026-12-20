@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { check, parse, reply } from "../field/media.js";
+import { plans, planDocument, recommendation, savePlan } from "./planning.js";
+import { portfolio, recordReview } from "./portfolio.js";
 import { catalogue, changes } from "./queries.js";
 
 const spec = z.string().regex(/^[A-Z0-9-]{1,48}$/);
@@ -13,9 +15,26 @@ const params = z.strictObject({
     .default("0")
     .transform((x) => x === "1"),
   spec: spec.nullable().default(null),
-  tab: z.enum(["catalogue", "changes"]).default("catalogue"),
+  tab: z.enum(["catalogue", "changes", "plans", "portfolio"]).default("catalogue"),
 });
 const command = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("plan"), spec, version, document: planDocument.nullable() }),
+  z.strictObject({
+    action: z.literal("recommend"),
+    id: z.uuid(),
+    spec,
+    version,
+    stamp: z.string().regex(/^[0-9a-f]{64}$/),
+    proposal: recommendation,
+  }),
+  z.strictObject({
+    action: z.literal("assess"),
+    id: z.uuid(),
+    spec,
+    recommendation: z.uuid(),
+    reason: z.string().trim().min(2).max(240),
+    outcome: z.enum(["approve", "return"]),
+  }),
   z.strictObject({
     action: z.literal("save"),
     spec,
@@ -149,12 +168,16 @@ export async function expansion(db, staff, request) {
     check(user && (user.role !== "review" || staff.role === "reviewer"), 403, "access");
     let result = { ok: true };
     if (read) {
-      if (input.tab === "changes") result = await changes(db, user, input.page);
+      if (input.tab === "plans") result = await plans(db, user, input);
+      else if (input.tab === "portfolio") result = await portfolio(db, user, input);
+      else if (input.tab === "changes") result = await changes(db, user, input.page);
       else {
         check(!input.saved || user.role === "buyer", 403, "access");
         result = await catalogue(db, user, input);
       }
-    } else if (input.action === "save") await save(db, user, input);
+    } else if (input.action === "plan") await savePlan(db, user, input);
+    else if (input.action === "recommend" || input.action === "assess") await recordReview(db, user, input);
+    else if (input.action === "save") await save(db, user, input);
     else if (input.action === "propose") await propose(db, user, input);
     else await decide(db, user, input);
     await db.query("commit");

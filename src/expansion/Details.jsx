@@ -2,6 +2,21 @@ import React from "react";
 import { TrendingUp } from "lucide-react";
 
 const labels = {
+  label: ["Private label", "Özel marka"],
+  packaging: ["Packaging", "Ambalaj"],
+  variant: ["Variant", "Varyant"],
+  oem: ["OEM", "OEM"],
+  odm: ["ODM", "ODM"],
+  restock: ["Restock", "Stok yenile"],
+  retain: ["Keep in range", "Katalogda tut"],
+  rotate: ["Rotate out", "Katalogdan çıkar"],
+  weekly: ["Weekly", "Haftalık"],
+  monthly: ["Monthly", "Aylık"],
+  seasonal: ["Seasonal", "Mevsimlik"],
+  transit: ["In transit", "Yolda"],
+  qc: ["Quality check", "Kalite kontrolü"],
+  passed: ["Passed QC", "Kontrolü geçti"],
+  blocked: ["Blocked", "Bloke"],
   ready: ["Australian ready stock", "Avustralya’da hazır stok"],
   samples: ["Australian sample available", "Avustralya’da numune var"],
   direct: ["China direct order", "Çin’den doğrudan sipariş"],
@@ -19,12 +34,12 @@ const labels = {
   pending: ["Awaiting review", "İnceleme bekliyor"],
 };
 export const label = (t, k) => t(...labels[k]);
-const money = (cents) => "A$" + (cents / 100).toFixed(2);
-const date = (x) =>
+export const money = (cents) => (cents < 0 ? "−" : "") + "A$" + (Math.abs(cents) / 100).toFixed(2);
+export const date = (x) =>
   new Date(x).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const values = (form) => Object.fromEntries(new FormData(form));
 
-function Facts({ rows }) {
+export function Facts({ rows }) {
   return (
     <dl className="ex-facts">
       {rows.map(([name, value]) => (
@@ -139,7 +154,7 @@ function Proposal({ t, item, send }) {
   );
 }
 
-export function Details({ t, item: d, role, send }) {
+export function Details({ t, item: d, role, send, load }) {
   return (
     <>
       <h1>{d.name}</h1>
@@ -153,6 +168,16 @@ export function Details({ t, item: d, role, send }) {
           <TrendingUp />
           {t("Search interest rose for this saved product.", "Kaydedilen bu ürüne arama ilgisi arttı.")}
         </p>
+      )}
+      {role !== "supplier" && (
+        <button
+          className="ex-open"
+          onClick={() => load({ tab: role === "buyer" ? "plans" : "portfolio", spec: d.spec })}
+        >
+          {role === "buyer"
+            ? t("Open private plan", "Özel planı aç")
+            : t("Compare batches", "Partileri karşılaştır")}
+        </button>
       )}
       <div className="ex-columns">
         <section>

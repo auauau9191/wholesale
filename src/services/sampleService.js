@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { listHubs } from "./hubService.js";
 import { catalogueRows } from "./cataloguePages.js";
 import { toItems } from "@/services/paging";
 import {
@@ -31,15 +32,21 @@ export async function listMyRequests(email) {
   return toItems(page);
 }
 
-/** Sample units of one product, across both hubs. */
+async function memberUnits(query) {
+  const hubs = (await listHubs()).map((hub) => hub.hub_code);
+  if (!hubs.length) return [];
+  return catalogueRows(base44.entities.SampleUnit, { ...query, hub_code: { $in: hubs } }, "-created_date");
+}
+
+/** Sample units of one product, across active hubs. */
 export async function listUnitsForProduct(productId) {
-  return catalogueRows(base44.entities.SampleUnit, { product_id: productId }, "-created_date");
+  return memberUnits({ product_id: productId });
 }
 
 /** Sample units for a set of products, both hubs. */
 export async function listUnitsForProducts(productIds) {
   if (!productIds?.length) return [];
-  return catalogueRows(base44.entities.SampleUnit, { product_id: { $in: productIds } }, "-created_date");
+  return memberUnits({ product_id: { $in: productIds } });
 }
 
 /** Staff: the units on one hub's shelf. */

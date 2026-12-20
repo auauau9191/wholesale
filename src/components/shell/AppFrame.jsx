@@ -26,7 +26,7 @@ export default function AppFrame({ nav, brand, topBarRight, footer, bottomBar, c
         </aside>
 
         <div className="flex min-h-screen flex-1 flex-col">
-          <div className="flex h-12 shrink-0 items-center gap-2 px-3 md:px-5">
+          <header className="flex h-12 shrink-0 items-center gap-2 px-3 md:px-5">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
@@ -43,7 +43,7 @@ export default function AppFrame({ nav, brand, topBarRight, footer, bottomBar, c
               <span className="text-body font-medium">Wholesale System</span>
             </Link>
             <div className="ml-auto flex items-center gap-2">{topBarRight}</div>
-          </div>
+          </header>
 
           <main className={`flex-1 px-2 ${bottomBar ? "pb-20 md:pb-2" : "pb-2"}`}>
             <div className="min-h-[calc(100dvh-64px)] rounded-sheet border border-sheet-edge bg-sheet px-4 py-6 md:px-8 md:py-8">

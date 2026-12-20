@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Bookmark, ChevronRight, RefreshCw, TrendingUp } from "lucide-react";
 import { expansionAction, expansionPage } from "../services/field/api.js";
 import { Details, Changes, label } from "./Details.jsx";
+import { PlanEditor, PlanList } from "./Plans.jsx";
+import { StockReview, ReviewList } from "./Portfolio.jsx";
 import "./expansion.css";
 
 function issue(t, error) {
@@ -131,6 +133,8 @@ export default function Expansion({ t, back, expired, online }) {
     attempt = useRef(null),
     sequence = useRef(0);
   const changes = query.tab === "changes",
+    plans = query.tab === "plans",
+    portfolio = query.tab === "portfolio",
     saved = query.saved === "1",
     detail = !!query.spec;
   const page = query.page || 1;
@@ -142,7 +146,9 @@ export default function Expansion({ t, back, expired, online }) {
       if (command) {
         const key = JSON.stringify(command);
         if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
-        await expansionAction(command.action === "save" ? command : { ...command, id: attempt.current.id });
+        await expansionAction(
+          ["save", "plan"].includes(command.action) ? command : { ...command, id: attempt.current.id },
+        );
       }
       const res = await expansionPage(next);
       if (serial !== sequence.current) return;
@@ -173,12 +179,25 @@ export default function Expansion({ t, back, expired, online }) {
       sequence.current++;
     };
   }, [online]);
-  const send = (command) => load(command.action === "propose" ? { tab: "changes" } : query, command);
+  const send = (command) => {
+    const next =
+      command.action === "propose"
+        ? { tab: "changes" }
+        : command.action === "plan" && !command.document
+          ? { tab: "plans" }
+          : query;
+    return load(next, command);
+  };
+  const tab = saved ? "saved" : query.tab || "catalogue";
   const tabs = [
     ["catalogue", t("Catalogue", "Katalog")],
     ...(result?.role === "buyer"
-      ? [["saved", t("My shortlist", "Listem")]]
+      ? [
+          ["saved", t("My shortlist", "Listem")],
+          ["plans", t("My plans", "Planlarım")],
+        ]
       : [["changes", t("Supplier updates", "Tedarikçi güncellemeleri")]]),
+    ...(result?.role === "review" ? [["portfolio", t("Stock reviews", "Stok incelemeleri")]] : []),
   ];
   return (
     <section className="expansion">
@@ -210,7 +229,18 @@ export default function Expansion({ t, back, expired, online }) {
       ) : (
         <fieldset disabled={busy} aria-busy={busy}>
           {detail ? (
-            <Details t={t} item={result.items[0]} role={result.role} send={send} />
+            plans ? (
+              <PlanEditor
+                key={query.spec + "-" + result.items[0].version}
+                t={t}
+                item={result.items[0]}
+                send={send}
+              />
+            ) : portfolio ? (
+              <StockReview {...{ t, result, send }} />
+            ) : (
+              <Details t={t} item={result.items[0]} role={result.role} send={send} load={load} />
+            )
           ) : (
             <>
               <h1>{t("Launch catalogue", "Açılış kataloğu")}</h1>
@@ -225,44 +255,49 @@ export default function Expansion({ t, back, expired, online }) {
                       "Seçili ürünler ve güncel depo durumu.",
                     )}
               </p>
-              <nav aria-label={t("Catalogue views", "Katalog görünümleri")}>
+              <nav
+                className={tabs.length === 3 ? "ex-three" : undefined}
+                aria-label={t("Catalogue views", "Katalog görünümleri")}
+              >
                 {tabs.map(([key, text]) => (
                   <button
                     key={key}
-                    aria-current={
-                      key === (changes ? "changes" : saved ? "saved" : "catalogue") ? "page" : undefined
-                    }
+                    aria-current={key === tab ? "page" : undefined}
                     onClick={() =>
-                      load(key === "changes" ? { tab: key } : key === "saved" ? { saved: "1" } : {})
+                      load(key === "catalogue" ? {} : key === "saved" ? { saved: "1" } : { tab: key })
                     }
                   >
                     {text}
                   </button>
                 ))}
               </nav>
-              {changes ? (
+              {plans ? (
+                <PlanList t={t} items={result.items} load={load} />
+              ) : portfolio ? (
+                <ReviewList t={t} items={result.items} load={load} />
+              ) : changes ? (
                 <Changes {...{ t, items: result.items, send }} />
               ) : (
                 <Catalogue {...{ t, result, query, load }} />
               )}
-              {(page > 1 || result.more || result.pages > 1) && (
-                <div className="between ex-pages">
-                  <button disabled={page <= 1} onClick={() => load({ ...query, page: page - 1 })}>
-                    {t("Previous", "Önceki")}
-                  </button>
-                  <span>
-                    {t("Page", "Sayfa")} {page}
-                    {!changes && " / " + result.pages}
-                  </span>
-                  <button
-                    disabled={changes ? !result.more : page >= result.pages}
-                    onClick={() => load({ ...query, page: page + 1 })}
-                  >
-                    {t("Next", "Sonraki")}
-                  </button>
-                </div>
-              )}
             </>
+          )}
+          {(page > 1 || result.more || result.pages > 1) && (
+            <div className="between ex-pages">
+              <button disabled={page <= 1} onClick={() => load({ ...query, page: page - 1 })}>
+                {t("Previous", "Önceki")}
+              </button>
+              <span>
+                {t("Page", "Sayfa")} {page}
+                {result.pages !== undefined && " / " + result.pages}
+              </span>
+              <button
+                disabled={result.pages === undefined ? !result.more : page >= result.pages}
+                onClick={() => load({ ...query, page: page + 1 })}
+              >
+                {t("Next", "Sonraki")}
+              </button>
+            </div>
           )}
         </fieldset>
       )}

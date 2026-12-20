@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
+import { planningScenario, planningScreens } from "./planning.mjs";
 import { seed, memberPages } from "./expansion-fixtures.mjs";
 
 export async function expansionScenario({ admin, people, call, signIn, button, wait, checkView }) {
@@ -145,8 +146,9 @@ export async function expansionScenario({ admin, people, call, signIn, button, w
   console.log(
     "PASS supplier scope, concurrent decisions, stale proposals, material change held outside signed terms",
   );
+  await planningScenario({ read, send, good, call, sql, people });
   async function capture(p, name) {
-    await p.locator(".expansion fieldset:not([disabled])").waitFor();
+    await p.locator(".expansion > fieldset:not([disabled])").waitFor();
     await checkView(p, "expansion-" + name);
     const html = await p.evaluate(() => {
       const doc = document.documentElement.cloneNode(true);
@@ -222,4 +224,5 @@ export async function expansionScenario({ admin, people, call, signIn, button, w
   console.log(
     "PASS English and Turkish catalogue, category search, private alerts, supplier profile and independent review screens",
   );
+  await planningScreens({ buyer, reviewer, open, pick, button, wait, capture, read });
 }

@@ -140,3 +140,77 @@
     padding: 8px 10px;
   }
 }
+.expansion nav.ex-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ex-open {
+  margin: 0 0 16px;
+}
+.ex-pair,
+.ex-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.expansion .ex-panel {
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  padding: 16px;
+  margin: 0;
+}
+.expansion .ex-panel legend {
+  padding: 0 6px;
+  font-weight: 650;
+}
+.ex-pair {
+  margin: 12px 0 16px;
+}
+.ex-inputs {
+  align-items: end;
+}
+.ex-inputs label {
+  margin: 0;
+}
+.ex-location {
+  padding-bottom: 8px;
+}
+.ex-location .between {
+  padding: 0;
+  border: 0;
+}
+.ex-report {
+  margin: 20px 0;
+}
+.ex-coverage summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  gap: 8px;
+}
+.ex-coverage summary::before {
+  content: "+";
+  font-size: 20px;
+}
+.ex-coverage[open] summary::before {
+  content: "−";
+}
+.ex-change form {
+  margin: 16px 0;
+}
+@media (max-width: 780px) {
+  .ex-pair {
+    grid-template-columns: 1fr;
+  }
+  .ex-inputs {
+    gap: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .ex-inputs {
+    grid-template-columns: 1fr;
+  }
+  .expansion .ex-panel {
+    padding: 12px;
+  }
+}
