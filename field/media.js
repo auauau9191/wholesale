@@ -17,13 +17,35 @@ export async function parse(request) {
   return JSON.parse(raw);
 }
 
-export async function fileRequest(db, staff, request, path) {
+async function checksum(bytes) {
+  const data = await crypto.subtle.digest("SHA-256", bytes);
+  return Buffer.from(data).toString("hex");
+}
+
+// No public URLs or user-controlled names. An acknowledged part cannot be
+// overwritten. A retry after a lost DB acknowledgement verifies the old bytes.
+async function readObject(bucket, key, hash, expected) {
+  const obj = await bucket.get(key);
+  check(obj && obj.size === expected, 503, "integrity");
+  const bytes = await obj.arrayBuffer();
+  check((await checksum(bytes)) === hash, 409, "integrity");
+  return bytes;
+}
+async function writeObject(bucket, key, hash, bytes) {
+  const saved = await bucket.put(key, bytes, {
+    onlyIf: new Headers({ "If-None-Match": "*" }),
+    sha256: hash,
+  });
+  if (!saved) await readObject(bucket, key, hash, bytes.byteLength);
+}
+
+export async function fileRequest(db, staff, request, path, env) {
   if (path === "/api/files" && request.method === "POST") {
     check(staff.role === "operator", 403, "denied");
     const { id, bytes, digest } = descriptor.parse(await parse(request));
     await db.query(
-      "insert into field.files(id,owner,bytes,digest) values($1,$2,$3,$4) on conflict do nothing",
-      [id, staff.id, bytes, digest],
+      "insert into field.files(id,owner,bytes,digest,storage) values($1,$2,$3,$4,$5) on conflict do nothing",
+      [id, staff.id, bytes, digest, env.FIELD_STORAGE],
     );
     const file = (
       await db.query(
@@ -48,10 +70,16 @@ export async function fileRequest(db, staff, request, path) {
     )
   ).rows[0];
   check(file && i < Math.ceil(file.bytes / PART), 404, "unavailable");
+  const external = file.storage === "private-r2";
+  if (external) check(env.FIELD_MEDIA, 503, "setup");
+  const key = "field/v1/" + file.id + "/" + i;
+  const expected = Math.min(PART, file.bytes - i * PART);
   if (request.method === "GET") {
     check(file.hashes[i], 404, "unavailable");
-    const obj = (await db.query("select content as body from field.parts where file=$1 and part=$2", [id, i]))
-      .rows[0];
+    const obj = external
+      ? { body: await readObject(env.FIELD_MEDIA, key, file.hashes[i], expected) }
+      : (await db.query("select content as body from field.parts where file=$1 and part=$2", [id, i]))
+          .rows[0];
     check(obj, 503, "retry");
     if (staff.role === "reviewer" && file.status === "submitted") {
       await db.query(
@@ -71,21 +99,19 @@ export async function fileRequest(db, staff, request, path) {
   }
   check(request.method === "PUT" && file.owner === staff.id && staff.role === "operator", 403, "denied");
   check(i <= file.hashes.length, 409, "retry");
-  const expected = Math.min(PART, file.bytes - i * PART);
   check(Number(request.headers.get("content-length")) === expected, 400, "integrity");
   const bytes = await request.arrayBuffer();
-  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
+  const hash = await checksum(bytes);
   check(bytes.byteLength === expected && hash === request.headers.get("x-part-sha"), 400, "integrity");
   if (i === file.hashes.length) {
+    if (external) await writeObject(env.FIELD_MEDIA, key, hash, bytes);
     await db.query("begin");
     try {
       const ack = await db.query(
         "update field.files set hashes=array_append(hashes,$1) where id=$2 and cardinality(hashes)=$3",
         [hash, id, i],
       );
-      if (ack.rowCount) {
+      if (ack.rowCount && !external) {
         await db.query("insert into field.parts(file,part,content) values($1,$2,$3)", [
           id,
           i,

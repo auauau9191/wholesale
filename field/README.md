@@ -96,6 +96,20 @@ The drill creates a private temporary archive and a fresh database in the same d
 - On another device, verify and download each file. Confirm byte counts and SHA-256, play the entire clip and check content and permissions. Return a document with a reason. Confirm an unrelated account has no access. Replace the file, submit and independently review again. The same rejected bytes cannot be submitted under another filename. Acceptance is private.
 - Record device, iOS version, app mode, network, tested version, free space, officer IDs, visit and file IDs, elapsed time, failures, reviewer and outcome. Repeat on mobile data and on mainland China networks. Test sign-in expiry and low storage. Keep a separate field record until all tests pass.
 
+## Private object storage rehearsal
+
+The deployed configuration remains capped-postgres. Apply the additive media location migration after the supplier register migration for this branch. Existing reservations stay in PostgreSQL. The storage location belongs to the individual file and cannot be switched by the browser. There is no automatic migration or deletion of evidence.
+
+Run the following on the same disposable loopback setup to exercise the optional backend. The test creates a temporary local Wrangler configuration and deletes it at shutdown. No hosted bucket or Cloudflare billing change is needed.
+
+~~~sh
+node scripts/qa/field.mjs --wrangler --r2
+~~~
+
+The Worker selects private-r2 only with an explicit FIELD_STORAGE change and a private FIELD_MEDIA R2 binding. Access goes through the same authenticated Worker routes. Immutable object keys contain a UUID and part index. A lost database acknowledgement can be retried with the same bytes. Keep the binding available for reads and interrupted uploads if the default changes back.
+
+Do not use this rehearsal configuration for original field footage. The shared 64 MiB limit still applies in both modes. A future hosted rollout needs a separately authorised private bucket, a sizing and retention decision, object backup and restore validation, reconciliation of abandoned uploads, and tests on actual devices with full-sized clips. The database drill alone cannot restore external objects.
+
 ## Shared file budget
 
 The database reserves each file’s full size on first registration. Concurrent reservations compete for the same 67,108,864 bytes. Identical retries keep their original reservation. The limit covers original payload bytes only. Database indexes, metadata, history and database overhead are additional. There is no automatic release for abandoned uploads or rejected evidence. Preserve audit history. Check the remaining budget before each run.

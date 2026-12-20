@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
-import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { extname } from "node:path";
 import { once } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
@@ -17,6 +17,12 @@ import { chromium, webkit } from "playwright";
 import worker from "../../field/worker.js";
 import { PART, newVisit } from "../../src/field/model.js";
 
+const r2 = process.argv.includes("--r2");
+if (r2)
+  assert.ok(
+    process.argv.includes("--wrangler") && !process.argv.includes("--restore"),
+    "Use --r2 only with local Wrangler and without the PG-only restore drill",
+  );
 const useWebKit = process.argv.includes("--webkit");
 const dbUrl = process.env.FIELD_TEST_DB;
 assert.match(
@@ -43,6 +49,15 @@ let url, browser, active, wrangler, persist;
 const workerOrigin = "http://127.0.0.1:8834";
 async function startWrangler() {
   persist = mkdtempSync(join(tmpdir(), "lotwise-qa-"));
+  let config = "field/wrangler.jsonc";
+  if (r2) {
+    const local = JSON.parse(readFileSync(config, "utf8"));
+    local.main = join(process.cwd(), "field", "worker.js");
+    local.assets.directory = join(process.cwd(), "dist", "field");
+    local.r2_buckets = [{ binding: "FIELD_MEDIA", bucket_name: "lotwise-test-only" }];
+    config = join(persist, "test.jsonc");
+    writeFileSync(config, JSON.stringify(local));
+  }
   const vars = Object.entries(env)
     .filter(([, v]) => typeof v === "string")
     .flatMap(([k, v]) => ["--var", k + ":" + v]);
@@ -52,7 +67,7 @@ async function startWrangler() {
       "node_modules/wrangler/bin/wrangler.js",
       "dev",
       "--config",
-      "field/wrangler.jsonc",
+      config,
       "--local",
       "--ip",
       "127.0.0.1",
@@ -79,7 +94,7 @@ const env = {
   FIELD_VERIFY: "1",
   FIELD_PUBLISHABLE_KEY: "sb_publishable_fixture",
   FIELD_DATABASE_URL: dbUrl.replace("postgres@", "lotwise_field_worker@"),
-  FIELD_STORAGE: "capped-postgres",
+  FIELD_STORAGE: r2 ? "private-r2" : "capped-postgres",
 };
 function session(name) {
   const id = people[name];
@@ -270,6 +285,43 @@ async function invitation() {
   assert.equal(passwordUpdates, 2);
   await ctx.close();
   console.log("PASS one-time invitation, mismatch, password retry, replay on signed-in device");
+}
+async function storageSwitch() {
+  const body = Buffer.from("fixture"),
+    id = randomUUID();
+  const hash = (data) => createHash("sha256").update(data).digest("hex");
+  const put = (id, data) =>
+    fetch(url + "/api/files/" + id + "/0", {
+      method: "PUT",
+      body: data,
+      headers: { authorization: "Bearer " + session("lin").access_token, "x-part-sha": hash(data) },
+    });
+  const reg = await call("lin", "files", { id, bytes: body.length, digest: hash(body) });
+  assert.equal(reg.status, 200);
+  assert.equal((await put(id, body)).status, 200);
+  // Reproduce a successful object write followed by a lost database transaction.
+  await admin.query("update field.files set hashes='{}' where id=$1 and visit is null", [id]);
+  assert.equal((await put(id, Buffer.from("changed"))).status, 409);
+  assert.equal((await put(id, body)).status, 200);
+  assert.deepEqual(Buffer.from(await (await call("lin", "files/" + id + "/0")).arrayBuffer()), body);
+  assert.equal((await call("mei", "files/" + id + "/0")).status, 404);
+  // A legacy reservation continues on PostgreSQL even with R2 now selected.
+  const legacy = randomUUID();
+  await admin.query("insert into field.files(id,owner,bytes,digest) values ($1,$2,$3,$4)", [
+    legacy,
+    people.lin,
+    body.length,
+    hash(body),
+  ]);
+  assert.equal((await put(legacy, body)).status, 200);
+  assert.deepEqual(
+    (await admin.query("select content from field.parts where file=$1", [legacy])).rows[0].content,
+    body,
+  );
+  assert.deepEqual(Buffer.from(await (await call("lin", "files/" + legacy + "/0")).arrayBuffer()), body);
+  console.log(
+    "PASS immutable private R2 retry, lost acknowledgement, owner checks and legacy PostgreSQL reads",
+  );
 }
 async function concurrentRegistration() {
   // Use real Worker requests, independent documents, two operators' visibility
@@ -612,6 +664,15 @@ async function scenario() {
   );
   assert.equal((await call("lin", path, attempt(final.version, "save", { body: final.body }))).status, 409);
   await concurrentRegistration();
+  if (r2) {
+    assert.equal((await admin.query("select * from field.parts")).rowCount, 0);
+    assert.ok(
+      (await admin.query("select 1 from field.files where storage='private-r2' and visit is not null"))
+        .rowCount > 0,
+    );
+    console.log("PASS Wrangler private object storage with no file bytes in PostgreSQL");
+    await storageSwitch();
+  }
   const remaining =
     64 * 1024 ** 2 - Number((await admin.query("select reserved from field.media_budget")).rows[0].reserved);
   const allocate = (actor) =>

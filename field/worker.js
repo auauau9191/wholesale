@@ -13,7 +13,7 @@ function config(env) {
   const remote = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && env.FIELD_DB?.connectionString;
   check(
     env.FIELD_MODE === "staging" &&
-      env.FIELD_STORAGE === "capped-postgres" &&
+      (env.FIELD_STORAGE === "capped-postgres" || (env.FIELD_STORAGE === "private-r2" && env.FIELD_MEDIA)) &&
       (local || remote) &&
       /^sb_publishable_[\w-]+$/.test(key),
     503,
@@ -72,7 +72,7 @@ async function handler(request, env) {
     const staff = (await db.query("select id,code,role from field.staff where active and id=$1", [id]))
       .rows[0];
     check(staff, 403, "denied");
-    if (path.startsWith("/api/files")) return await fileRequest(db, staff, request, path);
+    if (path.startsWith("/api/files")) return await fileRequest(db, staff, request, path, env);
     if (path === "/api/visits" && request.method === "GET") {
       const visits = (
         await db.query(
