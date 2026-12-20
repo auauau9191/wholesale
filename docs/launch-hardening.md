@@ -7,11 +7,14 @@ Use this check before proposing a release. It exercises the field app and storef
 Use a clean checkout on a single-user Linux machine or an isolated runner, as a non-root user. Install Node 24 with npm, Git, the Chromium system dependencies and PostgreSQL 16. Put `initdb`, `pg_ctl`, `pg_dump` and `pg_restore` on PATH. On Ubuntu the tools normally live in `/usr/lib/postgresql/16/bin`.
 
 ```sh
-npm ci
+npm audit --package-lock-only --audit-level=high
+npm ci --ignore-scripts --no-audit
 npx playwright install chromium
 npm run test:release
 npm run verify:release
 ```
+
+The audit runs before installation and includes build and test dependencies. A high or critical finding or an unavailable audit service stops the hosted job. Check the failed step and review the affected packages before retrying. The install skips dependency lifecycle scripts. Keep the seven-day package age setting in `.npmrc` when updating the lockfile. A clean audit covers advisories known at the time of the check.
 
 Run one copy at a time. The test servers use loopback ports 4216, 4217, 8834, 9231 and 9232. The database gets an ephemeral loopback port and local trust authentication for the duration of the run. Use a separate checkout if you already have environment files. Keep existing secrets in place.
 
