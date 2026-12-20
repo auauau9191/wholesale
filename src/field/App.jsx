@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Plus, RefreshCw, ChevronRight, WifiOff, Tag } from "lucide-react";
 import { newVisit } from "./model.js";
 import { errors, statuses } from "./words.js";
+import Warehouse from "../warehouse/Warehouse.jsx";
 import Progress from "./Progress.jsx";
 import Editor from "./Editor.jsx";
 import * as api from "../services/field/api.js";
@@ -20,6 +21,7 @@ export default function App() {
   const t = (en, tr) => (lang === "tr" ? tr : en);
   const [online, network] = useState(navigator.onLine);
   const [ready, installed] = useState(false);
+  const [showWarehouse, warehouse] = useState(false);
   const [overview, setOverview] = useState(null);
   const [staff, user] = useState(null);
   const [invite, setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get("invite"));
@@ -85,6 +87,7 @@ export default function App() {
       fail(code);
       if (code === "session" || code === "denied") {
         release();
+        warehouse(false);
         setOverview(null);
         user(null);
         setRows([]);
@@ -263,9 +266,11 @@ export default function App() {
             {!online && <WifiOff />}
             {!online
               ? t("Offline", "Çevrimdışı")
-              : ready
-                ? t("Offline ready", "Çevrimdışı hazır")
-                : t("Online", "Çevrimiçi")}
+              : showWarehouse && staff?.warehouse
+                ? t("Online only", "İnternet gerekli")
+                : ready
+                  ? t("Offline ready", "Çevrimdışı hazır")
+                  : t("Online", "Çevrimiçi")}
           </span>
         </div>
         {error && (
@@ -354,6 +359,18 @@ export default function App() {
               )}
             </form>
           )
+        ) : showWarehouse && staff.warehouse ? (
+          <Warehouse
+            key={staff.id}
+            t={t}
+            online={online}
+            back={() => warehouse(false)}
+            expired={() =>
+              run(async () => {
+                throw new Error("session");
+              })
+            }
+          />
         ) : v ? (
           <Editor
             key={v.id}
@@ -400,6 +417,17 @@ export default function App() {
                 </p>
               </div>
               <div className="row">
+                {staff.warehouse && (
+                  <button
+                    disabled={busy || !online}
+                    onClick={() => {
+                      fail("");
+                      warehouse(true);
+                    }}
+                  >
+                    {t("Warehouse", "Depo")}
+                  </button>
+                )}
                 <button disabled={!online || busy} onClick={() => run(() => connect())}>
                   <RefreshCw />
                   {t("Refresh", "Yenile")}

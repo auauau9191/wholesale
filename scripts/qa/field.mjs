@@ -1,5 +1,6 @@
 /** Only run against an empty, disposable loopback PostgreSQL cluster.
  * Test-only auth, uploads and static file server. Never imports hosted credentials. */
+import { warehouseScenario } from "./warehouse.mjs";
 import { restoreDrill } from "./field-restore.mjs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -23,6 +24,7 @@ if (r2)
     process.argv.includes("--wrangler") && !process.argv.includes("--restore"),
     "Use --r2 only with local Wrangler and without the PG-only restore drill",
   );
+const stock = process.argv.includes("--warehouse");
 const useWebKit = process.argv.includes("--webkit");
 const dbUrl = process.env.FIELD_TEST_DB;
 assert.match(
@@ -91,6 +93,7 @@ async function startWrangler() {
 }
 const env = {
   FIELD_MODE: "staging",
+  FIELD_WAREHOUSE: stock ? "1" : "0",
   FIELD_VERIFY: "1",
   FIELD_PUBLISHABLE_KEY: "sb_publishable_fixture",
   FIELD_DATABASE_URL: dbUrl.replace("postgres@", "lotwise_field_worker@"),
@@ -707,6 +710,10 @@ try {
     if (f.endsWith("_provision_staging_worker_login.sql")) continue;
     await admin.query(readFileSync(root + f, "utf8"));
   }
+  if (stock) {
+    await admin.query(readFileSync("warehouse/migrations/20261220011000_warehouse.sql", "utf8"));
+    await admin.query("grant lotwise_warehouse_access to lotwise_field_worker");
+  }
   await admin.query("alter role lotwise_field_worker login");
   for (const name of ["lin", "mei", "review", "review2"])
     await admin.query("insert into field.staff(id,code,role) values($1,$2,$3)", [
@@ -727,7 +734,9 @@ try {
       : await chromium.launch();
     await invitation();
     await scenario();
-    if (process.argv.includes("--restore")) await restoreDrill(admin, dbUrl);
+    if (stock) await warehouseScenario({ admin, people, call, signIn, button, wait, checkView });
+    else assert.equal((await call("lin", "warehouse")).status, 404);
+    if (process.argv.includes("--restore")) await restoreDrill(admin, dbUrl, stock);
   } catch (e) {
     if (active && !active.isClosed()) console.error((await active.locator("body").innerText()).slice(0, 550));
     throw e;
@@ -739,6 +748,7 @@ try {
     }
     if (persist) rmSync(persist, { recursive: true, force: true });
     server.close();
+    if (stock) await admin.query("drop schema warehouse cascade; drop role lotwise_warehouse_access");
     await admin.query(
       "drop schema field cascade;drop role lotwise_field_worker;drop role lotwise_field_access",
     );

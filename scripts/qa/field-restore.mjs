@@ -7,17 +7,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-async function inventory(db) {
-  const { rows } = await db.query(
-    "select tablename from pg_tables where schemaname='field' order by tablename",
-  );
+async function inventory(db, schema = "field") {
+  assert.ok(["field", "warehouse"].includes(schema));
+  const { rows } = await db.query("select tablename from pg_tables where schemaname=$1 order by tablename", [
+    schema,
+  ]);
   const result = {};
   for (const { tablename } of rows) {
     assert.match(tablename, /^[a-z_]+$/);
     // Compare every row, including event snapshots, ACL mappings and binary parts.
     result[tablename] = (
       await db.query(
-        "select encode(sha256(convert_to(to_jsonb(t)::text,'UTF8')),'hex') as digest from field." +
+        "select encode(sha256(convert_to(to_jsonb(t)::text,'UTF8')),'hex') as digest from " +
+          schema +
+          "." +
           tablename +
           " t order by digest",
       )
@@ -25,13 +28,14 @@ async function inventory(db) {
   }
   result.sequences = (
     await db.query(
-      "select sequencename,last_value from pg_sequences where schemaname='field' order by sequencename",
+      "select sequencename,last_value from pg_sequences where schemaname=$1 order by sequencename",
+      [schema],
     )
   ).rows;
   return result;
 }
 
-export async function restoreDrill(admin, source) {
+export async function restoreDrill(admin, source, stock = false) {
   assert.match(source, /^postgresql:\/\/postgres@127\.0\.0\.1:\d+\/postgres$/);
   const name = "restore_" + randomUUID().replaceAll("-", "");
   const target = source.replace(/\/postgres$/, "/" + name);
@@ -42,10 +46,22 @@ export async function restoreDrill(admin, source) {
   try {
     const before = await inventory(admin);
     assert.ok(before.supplier_visits.length && before.parts.length && before.events.length);
+    const warehouse = stock && (await inventory(admin, "warehouse"));
+    const positions =
+      "select code,eligible,available,held,committed,free,sealed from warehouse.positions order by code";
+    const balances = stock && (await admin.query(positions)).rows;
+    if (stock)
+      assert.ok(
+        warehouse.units.length &&
+          warehouse.events.length &&
+          warehouse.orders.length &&
+          warehouse.receipts.length,
+      );
     execFileSync("pg_dump", [
       "--no-password",
       "--format=custom",
       "--schema=field",
+      ...(stock ? ["--schema=warehouse"] : []),
       "--file",
       archive,
       source,
@@ -62,6 +78,7 @@ export async function restoreDrill(admin, source) {
     ]);
     await db.connect();
     assert.deepEqual(await inventory(db), before);
+    if (stock) assert.deepEqual(await inventory(db, "warehouse"), warehouse);
     const check = await db.query(`
       select count(*) as bad from field.files f
       left join lateral (select count(*) as n, sum(octet_length(p.content)) as bytes,
@@ -72,6 +89,17 @@ export async function restoreDrill(admin, source) {
        (media.bytes is distinct from f.bytes or media.digest is distinct from f.digest or media.parts is distinct from f.hashes)`);
     assert.equal(Number(check.rows[0].bad), 0);
     await db.query("set role lotwise_field_worker");
+    if (stock) {
+      assert.deepEqual((await db.query(positions)).rows, balances);
+      for (const table of ["rights", "receipts", "specs", "access", "events"]) {
+        await assert.rejects(db.query("delete from warehouse." + table + " where false"), { code: "42501" });
+      }
+      await assert.rejects(db.query("update warehouse.units set kind='sample' where false"), {
+        code: "42501",
+      });
+      await assert.rejects(db.query("update warehouse.receipts set amount=1 where false"), { code: "42501" });
+      console.log("PASS restored warehouse rows, positions, linked receipts and protected write permissions");
+    }
     assert.equal(
       (await db.query("select * from field.supplier_visits")).rowCount,
       before.supplier_visits.length,

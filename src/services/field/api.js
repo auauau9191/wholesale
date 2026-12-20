@@ -77,6 +77,9 @@ async function request(path, init, binary = false) {
 }
 
 export const list = () => request("visits");
+export const stockBoard = () => request("warehouse");
+export const estimateBatch = (payload) => request("warehouse/estimate", json(payload));
+export const stockAction = (data, requestId) => request("warehouse", json({ data, requestId }));
 export async function sync(uid, visit, progress) {
   if (!auth) await login();
   if ((await auth.getSession()).data.session?.user?.id !== uid) throw new Error("session");

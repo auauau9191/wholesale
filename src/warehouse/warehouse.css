@@ -1,0 +1,112 @@
+.stock {
+  padding: 0 0 28px;
+}
+.stock-title {
+  padding: 16px 0 24px;
+}
+.stock-capital {
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--edge);
+}
+.stock-capital > .between {
+  color: var(--muted);
+}
+.stock-capital > .between strong {
+  font-size: 24px;
+  color: #23290f;
+  letter-spacing: -0.6px;
+}
+.stock .stats,
+.stock .quantities,
+.stock-search {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.stock .quantities {
+  grid-template-columns: repeat(3, 1fr);
+}
+.stock .stats {
+  padding: 16px;
+  border: 1px solid #e3e6dd;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.stock .stats div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.stock .stats strong {
+  display: block;
+  font-size: 24px;
+  text-align: right;
+  color: #23290f;
+}
+.stock fieldset {
+  padding-top: 0;
+}
+.stock .stock-counts {
+  display: block;
+  text-align: right;
+}
+.stock .entry > span:first-child {
+  flex: 1;
+}
+.stock .block {
+  padding: 4px 0;
+}
+.stock .block.between {
+  padding: 12px 0;
+}
+.stock .block p,
+.stock .investment p,
+.stock .entry small {
+  font-size: 14px;
+}
+.stock input[type="number"],
+.stock input[inputmode="decimal"] {
+  text-align: right;
+}
+.stock input[readonly] {
+  background: #f8f9f6;
+}
+.stock .investment dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.stock dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 650;
+}
+.stock-search {
+  grid-template-columns: 2fr 1fr;
+  padding-top: 12px;
+}
+.stock .block > form {
+  margin-bottom: 12px;
+}
+.stock form .row {
+  gap: 12px;
+  margin: 12px 0;
+}
+@media (max-width: 600px) {
+  .stock .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .stock .quantities {
+    grid-template-columns: 1fr;
+  }
+  .stock .entry > span:last-child {
+    max-width: 44%;
+    gap: 4px;
+  }
+  .stock-search {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}

@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { estimate, investment, portfolio } from "../../warehouse/costs.js";
+
+const input = {
+  master: 1,
+  samples: 2,
+  ready: 10,
+  costs: {
+    master: 500,
+    sample: 450,
+    ready: 400,
+    freight: 1800,
+    duty: 300,
+    gst: 1200,
+    storage: 400,
+    other: 0,
+    wholesale: 1250,
+  },
+};
+test("costs include each pool and each charge once with unrounded batch totals", () => {
+  const result = investment(estimate.parse(input));
+  assert.deepEqual(result, {
+    purchases: 5400,
+    cash: 9100,
+    perReady: 910,
+    revenue: 12500,
+    margin: 27.2,
+    missing: [],
+  });
+  const demo = investment({ ...input, ready: 3, costs: { ...input.costs, other: 1 } });
+  assert.equal(demo.cash, 6301);
+  assert.equal(demo.perReady, 2100);
+  assert.ok(demo.margin < 0);
+});
+test("missing costs never become zero and no saleable units means no margin", () => {
+  const missing = investment({ ...input, costs: { ...input.costs, duty: null } });
+  assert.equal(missing.cash, null);
+  assert.equal(missing.margin, null);
+  assert.deepEqual(missing.missing, ["duty"]);
+  const reference = investment({
+    ...input,
+    ready: 0,
+    costs: { ...input.costs, ready: null, wholesale: null },
+  });
+  assert.equal(reference.cash, 5100);
+  assert.equal(reference.margin, null);
+  assert.equal(reference.perReady, null);
+  assert.equal(estimate.safeParse({ ...input, ready: -1 }).success, false);
+  assert.equal(estimate.safeParse({ ...input, samples: 1.2 }).success, false);
+  assert.equal(estimate.safeParse({ ...input, costs: { ...input.costs, freight: 1.5 } }).success, false);
+  assert.equal(estimate.safeParse({ ...input, master: 0, ready: 0, samples: 0 }).success, false);
+});
+test("portfolio sums both hubs, flags unknown batches and handles 360 products", () => {
+  const rows = Array.from({ length: 360 }, (_, i) => ({
+    product_code: "P-" + i,
+    name: "Test",
+    investment: investment(input),
+  }));
+  const totals = portfolio([...rows, rows[0], { ...rows[1], investment: { cash: null } }]);
+  assert.equal(totals.products.length, 360);
+  assert.equal(totals.known, String(361 * 9100));
+  assert.equal(totals.missing, 1);
+  assert.equal(totals.products[0].known, "18200");
+  assert.equal(totals.products[1].missing, 1);
+});

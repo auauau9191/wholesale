@@ -9,10 +9,11 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "test:unit": "node --test scripts/qa/unit.test.mjs scripts/qa/register.test.mjs",
+    "test:unit": "node --test scripts/qa/unit.test.mjs scripts/qa/register.test.mjs scripts/qa/warehouse.test.mjs",
     "qa": "node scripts/qa/check.mjs",
     "marks": "python3 scripts/gen-marks.py",
     "build:field": "node scripts/build-field.mjs",
+    "test:warehouse": "npm run build:field && node scripts/qa/field.mjs --wrangler --warehouse",
     "test:field": "npm run build:field && node scripts/qa/field.mjs"
   },
   "dependencies": {
