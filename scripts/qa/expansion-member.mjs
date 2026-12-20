@@ -1,5 +1,6 @@
-// Exercise the built member UI with synthetic browser responses on loopback.
-// PostgreSQL query behaviour is covered separately in expansion-fixtures.mjs.
+// Exercise the built member UI on loopback. --preview uses real scoped
+// reads against disposable PostgreSQL, with only the identity provider stubbed.
+import { preparePreview, exercisePreview } from "./member-preview.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -12,6 +13,7 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
+const preview = process.argv.includes("--preview");
 const origin = "http://127.0.0.1:4216";
 const url = process.env.FIELD_TEST_DB;
 assert.match(
@@ -86,7 +88,8 @@ function data({ entity, op, args }) {
     next_cursor: String(end),
   };
 }
-let browser,
+let identity,
+  browser,
   proxy,
   server,
   created = false;
@@ -99,9 +102,11 @@ try {
   const db = new pg.Client(memberUrl);
   try {
     await db.connect();
-    await db.query(
-      "create table public.app_settings(id int,created_date date); create table public.product(id int,created_date date,product_id text)",
-    );
+    if (preview) identity = await preparePreview(db, records, user);
+    else
+      await db.query(
+        "create table public.app_settings(id int,created_date date); create table public.product(id int,created_date date,product_id text)",
+      );
   } finally {
     await db.end();
   }
@@ -120,7 +125,8 @@ try {
       "--inspector-port",
       "9232",
       "--var",
-      "VITE_SUPABASE_URL:" + origin,
+      "VITE_SUPABASE_URL:" + (preview ? "http://127.0.0.1:" + identity.address().port : origin),
+      ...(preview ? ["--var", "LOTWISE_MEMBER_PREVIEW:1", "--var", "VITE_SUPABASE_ANON_KEY:fixture"] : []),
       "--persist-to",
       persist,
       "--var",
@@ -142,18 +148,20 @@ try {
     await delay(250);
   }
   browser = await chromium.launch();
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { width: 390, height: 844 },
     reducedMotion: "reduce",
   });
+  const page = await context.newPage();
   page.setDefaultTimeout(8500);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("**/*", (route) => {
+  await context.route("**/*", (route) => {
     const req = route.request(),
       url = new URL(req.url());
     if (url.origin !== origin) return route.abort();
+    if (preview) return route.continue();
     if (url.pathname === "/api/public-config")
       return route.fulfill({ json: { url: origin, key: "fixture" } });
     if (url.pathname === "/api/db") return route.fulfill({ json: { data: data(req.postDataJSON()) } });
@@ -195,23 +203,27 @@ try {
     });
     snapshots.set("/" + name + ".html", html);
   }
-  await page.goto(origin + "/browse");
-  const category = page.locator('a[href*="code=C40"]').first();
-  await category.getByText("3 verified suppliers").waitFor();
-  await capture("browse");
-  await category.click();
-  await page.getByText("Test supplier 120", { exact: true }).first().waitFor();
-  assert.equal(await page.locator('a[href*="supplier?code=S"]').count(), 3);
-  await capture("category");
-  await page.locator('a[href*="supplier?code=S120"]').first().click();
-  await page.getByText("Product catalogue", { exact: true }).waitFor();
-  await page.getByText("360 sample units available").waitFor();
-  assert.equal(await page.getByText("No sample units free to send").count(), 2);
-  await capture("supplier");
+  if (preview) await exercisePreview(page, origin, capture, identity);
+  else {
+    assert.equal((await fetch(origin + "/api/member-preview")).status, 404);
+    await page.goto(origin + "/browse");
+    const category = page.locator('a[href*="code=C40"]').first();
+    await category.getByText("3 verified suppliers").waitFor();
+    await capture("browse");
+    await category.click();
+    await page.getByText("Test supplier 120", { exact: true }).first().waitFor();
+    assert.equal(await page.locator('a[href*="supplier?code=S"]').count(), 3);
+    await capture("category");
+    await page.locator('a[href*="supplier?code=S120"]').first().click();
+    await page.getByText("Product catalogue", { exact: true }).waitFor();
+    await page.getByText("360 sample units available").waitFor();
+    assert.equal(await page.getByText("No sample units free to send").count(), 2);
+    await capture("supplier");
+    console.log(
+      "PASS built member screens browse → final category → supplier with 360 sendable samples excluding a master and a closed hub",
+    );
+  }
   assert.deepEqual(errors, []);
-  console.log(
-    "PASS built member screens browse → final category → supplier with 360 sendable samples excluding a master and a closed hub",
-  );
   await browser.close();
   // Replay the rendered views for the standard gate. Static assets and link
   // checks still use the local preview, never a production account.
@@ -243,12 +255,13 @@ try {
       "--paths",
       [...snapshots.keys()].join(","),
       "--out",
-      "qa-report/gate-member-expansion",
+      preview ? "qa-report/gate-member-preview" : "qa-report/gate-member-expansion",
     ],
     { stdio: "inherit" },
   );
   assert.equal((await once(gate, "exit"))[0], 0);
 } finally {
+  identity?.close();
   proxy?.close();
   await browser?.close();
   if (server?.exitCode === null) {
