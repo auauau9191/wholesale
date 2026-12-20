@@ -45,7 +45,7 @@ function BrowsePage() {
 
   // Live suppliers per category, counted from the supplier rows themselves.
   const counts = suppliers.reduce((tally, supplier) => {
-    (supplier.category_codes ?? []).forEach((code) => {
+    new Set(supplier.category_codes ?? []).forEach((code) => {
       tally[code] = (tally[code] ?? 0) + 1;
     });
     return tally;

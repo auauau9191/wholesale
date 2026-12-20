@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { catalogueRows } from "./cataloguePages.js";
 import { toItems } from "@/services/paging";
 import {
   getMySamples,
@@ -32,21 +33,13 @@ export async function listMyRequests(email) {
 
 /** Sample units of one product, across both hubs. */
 export async function listUnitsForProduct(productId) {
-  const page = await base44.entities.SampleUnit.filter(
-    { product_id: productId },
-    { limit: 100 }
-  );
-  return toItems(page);
+  return catalogueRows(base44.entities.SampleUnit, { product_id: productId }, "-created_date");
 }
 
 /** Sample units for a set of products, both hubs. */
 export async function listUnitsForProducts(productIds) {
   if (!productIds?.length) return [];
-  const page = await base44.entities.SampleUnit.filter(
-    { product_id: { $in: productIds } },
-    { limit: 300 }
-  );
-  return toItems(page);
+  return catalogueRows(base44.entities.SampleUnit, { product_id: { $in: productIds } }, "-created_date");
 }
 
 /** Staff: the units on one hub's shelf. */

@@ -36,7 +36,7 @@ function CategoryPage() {
 
   const { data: products = [], error: productsError } = useQuery({
     queryKey: ["category-products", code],
-    queryFn: () => listLiveProducts({ categoryCode: code, limit: 200 }),
+    queryFn: () => listLiveProducts({ categoryCode: code }),
     enabled: Boolean(code),
   });
 

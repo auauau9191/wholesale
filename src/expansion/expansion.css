@@ -1,0 +1,142 @@
+.expansion {
+  padding-bottom: 24px;
+}
+.expansion fieldset {
+  padding: 0;
+  margin: 12px 0;
+  border: 0;
+}
+.expansion nav {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ex-metrics,
+.ex-filter,
+.ex-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.ex-metrics {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.ex-metrics span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ex-metrics strong {
+  display: block;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.ex-filter {
+  grid-template-columns: 1fr 1.2fr auto;
+  align-items: end;
+  margin: 20px 0 12px;
+}
+.ex-filter label {
+  margin-bottom: 0;
+}
+.ex-filter button {
+  min-height: 48px;
+}
+.ex-coverage {
+  border-bottom: 1px solid var(--edge);
+  padding: 8px 0;
+}
+.ex-coverage .between {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.ex-item {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 16px 0;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  border-color: var(--rule);
+}
+.ex-item > span:first-child {
+  flex: 1;
+}
+.ex-item small {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.ex-signal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #415914;
+  font-size: 14px;
+  margin-top: 8px;
+}
+.ex-pages {
+  padding-top: 20px;
+}
+.ex-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  border-top: 1px solid var(--edge);
+}
+.ex-facts {
+  margin: 8px 0 16px;
+}
+.ex-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ex-facts dd {
+  text-align: right;
+  font-weight: 650;
+  margin: 0;
+}
+.ex-range {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+.ex-observation {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ex-change {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.ex-change h2,
+.expansion .between h2 {
+  margin: 8px 0;
+}
+.ex-proposal {
+  border-left: 3px solid var(--edge);
+  white-space: pre-wrap;
+  padding: 4px 16px;
+  margin: 16px 0;
+}
+.ex-editor textarea {
+  display: block;
+}
+@media (max-width: 700px) {
+  .ex-filter,
+  .ex-columns {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .ex-metrics {
+    gap: 8px;
+  }
+  .ex-metrics span {
+    font-size: 13px;
+  }
+  .ex-metrics strong {
+    font-size: 24px;
+  }
+  .ex-pages button {
+    padding: 8px 10px;
+  }
+}

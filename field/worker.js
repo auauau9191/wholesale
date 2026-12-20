@@ -1,3 +1,4 @@
+import { expansion } from "../expansion/api.js";
 import { pilot } from "../pilot/api.js";
 import { warehouse } from "../warehouse/api.js";
 import { progress, reviewHints } from "./register.js";
@@ -74,6 +75,11 @@ async function handler(request, env) {
     const staff = (await db.query("select id,code,role from field.staff where active and id=$1", [id]))
       .rows[0];
     check(staff, 403, "denied");
+    const expansionEnabled = env.FIELD_EXPANSION === "1" && env.FIELD_WAREHOUSE === "1";
+    if (path === "/api/expansion") {
+      check(expansionEnabled, 404, "route");
+      return await expansion(db, staff, request);
+    }
     const pilotEnabled = env.FIELD_PILOT === "1" && env.FIELD_WAREHOUSE === "1";
     if (path === "/api/pilot" || path.startsWith("/api/pilot/audit/")) {
       check(pilotEnabled, 404, "route");
@@ -85,6 +91,14 @@ async function handler(request, env) {
     }
     if (path.startsWith("/api/files")) return await fileRequest(db, staff, request, path, env);
     if (path === "/api/visits" && request.method === "GET") {
+      if (expansionEnabled)
+        staff.expansion = (
+          await db.query(
+            `select a.role from expansion.access a left join expansion.partners p using(supplier)
+          where staff=$1 and (a.role<>'supplier' or p.active) and (a.role<>'review' or $2='reviewer')`,
+            [id, staff.role],
+          )
+        ).rows[0]?.role;
       if (pilotEnabled)
         staff.pilot = (await db.query("select role from pilot.access where staff=$1", [id])).rows[0]?.role;
       if (env.FIELD_WAREHOUSE === "1") {

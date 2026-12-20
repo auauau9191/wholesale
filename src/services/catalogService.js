@@ -1,24 +1,17 @@
 import { base44 } from "@/api/base44Client";
 import { toItems } from "@/services/paging";
+import { catalogueRows, supplierRows } from "./cataloguePages.js";
 
 /** The live catalogue: categories a member can browse. */
 export async function listLiveCategories() {
-  const page = await base44.entities.Category.filter(
-    { is_live: true },
-    { sort: "sort_order", limit: 100 }
-  );
-  return toItems(page);
+  return catalogueRows(base44.entities.Category, { is_live: true }, "sort_order");
 }
 
-export async function listLiveProducts({ categoryCode, supplierCode, limit = 60 } = {}) {
+export async function listLiveProducts({ categoryCode, supplierCode, limit } = {}) {
   const query = { status: "live" };
   if (categoryCode) query.category_code = categoryCode;
   if (supplierCode) query.supplier_code = supplierCode;
-  const page = await base44.entities.Product.filter(query, {
-    sort: "-created_date",
-    limit,
-  });
-  return toItems(page);
+  return catalogueRows(base44.entities.Product, query, "-created_date", limit);
 }
 
 export async function getProduct(productId) {
@@ -46,17 +39,8 @@ export async function listSpecRevisions(productId) {
 }
 
 /** Live suppliers, best verification score first. */
-export async function listLiveSuppliers({ categoryCode, limit = 100 } = {}) {
-  const page = await base44.entities.Supplier.filter(
-    { pipeline_stage: "live" },
-    { sort: "-verification_score", limit }
-  );
-  const items = toItems(page).sort(
-    (a, b) => (b.verification_score ?? 0) - (a.verification_score ?? 0)
-  );
-  return categoryCode
-    ? items.filter((supplier) => (supplier.category_codes ?? []).includes(categoryCode))
-    : items;
+export async function listLiveSuppliers(options = {}) {
+  return supplierRows(base44.entities.Supplier, options);
 }
 
 export async function getCategory(code) {

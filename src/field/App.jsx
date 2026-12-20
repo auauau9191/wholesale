@@ -8,6 +8,7 @@ import Editor from "./Editor.jsx";
 import * as api from "../services/field/api.js";
 import * as local from "../services/field/storage.js";
 
+const Expansion = React.lazy(() => import("../expansion/Expansion.jsx"));
 const Pilot = React.lazy(() => import("../pilot/Pilot.jsx"));
 
 function merge(server, drafts) {
@@ -23,6 +24,7 @@ export default function App() {
   const t = (en, tr) => (lang === "tr" ? tr : en);
   const [online, network] = useState(navigator.onLine);
   const [ready, installed] = useState(false);
+  const [showExpansion, expand] = useState(false);
   const [showPilot, pilot] = useState(false);
   const [showWarehouse, warehouse] = useState(false);
   const [overview, setOverview] = useState(null);
@@ -92,6 +94,7 @@ export default function App() {
         release();
         warehouse(false);
         pilot(false);
+        expand(false);
         setOverview(null);
         user(null);
         setRows([]);
@@ -270,7 +273,9 @@ export default function App() {
             {!online && <WifiOff />}
             {!online
               ? t("Offline", "Çevrimdışı")
-              : (showWarehouse && staff?.warehouse) || (showPilot && staff?.pilot)
+              : (showWarehouse && staff?.warehouse) ||
+                  (showPilot && staff?.pilot) ||
+                  (showExpansion && staff?.expansion)
                 ? t("Online only", "İnternet gerekli")
                 : ready
                   ? t("Offline ready", "Çevrimdışı hazır")
@@ -363,6 +368,20 @@ export default function App() {
               )}
             </form>
           )
+        ) : showExpansion && staff.expansion ? (
+          <React.Suspense fallback={<div className="loading" aria-busy="true" />}>
+            <Expansion
+              key={staff.id}
+              t={t}
+              online={online}
+              back={() => expand(false)}
+              expired={() =>
+                run(async () => {
+                  throw new Error("session");
+                })
+              }
+            />
+          </React.Suspense>
         ) : showPilot && staff.pilot ? (
           <React.Suspense fallback={<div className="loading" aria-busy="true" />}>
             <Pilot
@@ -435,6 +454,17 @@ export default function App() {
                 </p>
               </div>
               <div className="row">
+                {staff.expansion && (
+                  <button
+                    disabled={busy || !online}
+                    onClick={() => {
+                      fail("");
+                      expand(true);
+                    }}
+                  >
+                    {t("Launch catalogue", "Açılış kataloğu")}
+                  </button>
+                )}
                 {staff.pilot && (
                   <button
                     disabled={busy || !online}

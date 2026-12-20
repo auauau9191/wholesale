@@ -1,5 +1,6 @@
 /** Only run against an empty, disposable loopback PostgreSQL cluster.
  * Test-only auth, uploads and static file server. Never imports hosted credentials. */
+import { expansionScenario } from "./expansion.mjs";
 import { pilotScenario } from "./pilot.mjs";
 import { warehouseScenario } from "./warehouse.mjs";
 import { restoreDrill } from "./field-restore.mjs";
@@ -26,7 +27,10 @@ if (r2)
     "Use --r2 only with local Wrangler and without the PG-only restore drill",
   );
 const pilot = process.argv.includes("--pilot");
-const stock = pilot || process.argv.includes("--warehouse");
+const expandOnly = process.argv.includes("--expansion-only");
+const expand = expandOnly || process.argv.includes("--expansion");
+if (expandOnly) assert.ok(!pilot && !process.argv.includes("--restore") && !r2);
+const stock = expand || pilot || process.argv.includes("--warehouse");
 const useWebKit = process.argv.includes("--webkit");
 const dbUrl = process.env.FIELD_TEST_DB;
 assert.match(
@@ -95,6 +99,7 @@ async function startWrangler() {
 }
 const env = {
   FIELD_MODE: "staging",
+  FIELD_EXPANSION: expand ? "1" : "0",
   FIELD_PILOT: pilot ? "1" : "0",
   FIELD_WAREHOUSE: stock ? "1" : "0",
   FIELD_VERIFY: "1",
@@ -165,8 +170,8 @@ const server = createServer(async (req, res) => {
         body: body.length ? body : undefined,
       };
       const response = wrangler
-        ? await fetch(workerOrigin + path, init)
-        : await worker.fetch(new Request(url + path, init), env);
+        ? await fetch(workerOrigin + req.url, init)
+        : await worker.fetch(new Request(url + req.url, init), env);
       if (req.method === "PUT" && response.ok) puts.push(path);
       if (dropReceipt && path.startsWith("/api/visits/") && response.ok) {
         dropReceipt = false;
@@ -731,6 +736,13 @@ try {
     }
     await admin.query("grant lotwise_pilot_access to lotwise_field_worker");
   }
+  if (expand) {
+    for (const migration of readdirSync("expansion/migrations")
+      .filter((n) => n.endsWith(".sql"))
+      .sort())
+      await admin.query(readFileSync("expansion/migrations/" + migration, "utf8"));
+    await admin.query("grant lotwise_expansion_access to lotwise_field_worker");
+  }
   await admin.query("alter role lotwise_field_worker login");
   for (const name of ["lin", "mei", "review", "review2"])
     await admin.query("insert into field.staff(id,code,role) values($1,$2,$3)", [
@@ -749,25 +761,29 @@ try {
     browser = useWebKit
       ? await webkit.launch({ executablePath: webkit.executablePath() })
       : await chromium.launch();
-    await invitation();
-    await scenario();
-    if (!pilot) {
-      assert.equal((await call("lin", "pilot")).status, 404);
-      assert.equal((await call("lin", "pilot/audit/CN-01")).status, 404);
+    if (!expandOnly) {
+      await invitation();
+      await scenario();
+      if (!pilot) {
+        assert.equal((await call("lin", "pilot")).status, 404);
+        assert.equal((await call("lin", "pilot/audit/CN-01")).status, 404);
+      }
+      if (stock)
+        await warehouseScenario({
+          admin,
+          people,
+          call,
+          signIn,
+          button,
+          wait,
+          checkView,
+          pilotTest: pilot ? pilotScenario : null,
+        });
+      else assert.equal((await call("lin", "warehouse")).status, 404);
     }
-    if (stock)
-      await warehouseScenario({
-        admin,
-        people,
-        call,
-        signIn,
-        button,
-        wait,
-        checkView,
-        pilotTest: pilot ? pilotScenario : null,
-      });
-    else assert.equal((await call("lin", "warehouse")).status, 404);
-    if (process.argv.includes("--restore")) await restoreDrill(admin, dbUrl, stock, pilot);
+    if (expand) await expansionScenario({ admin, people, call, signIn, button, wait, checkView });
+    else assert.equal((await call("lin", "expansion")).status, 404);
+    if (process.argv.includes("--restore")) await restoreDrill(admin, dbUrl, stock, pilot, expand);
   } catch (e) {
     if (active && !active.isClosed()) console.error((await active.locator("body").innerText()).slice(0, 550));
     throw e;
@@ -779,6 +795,7 @@ try {
     }
     if (persist) rmSync(persist, { recursive: true, force: true });
     server.close();
+    if (expand) await admin.query("drop schema expansion cascade;drop role lotwise_expansion_access");
     if (pilot)
       await admin.query(
         "drop schema pilot cascade;drop role lotwise_pilot_import;drop role lotwise_pilot_access",

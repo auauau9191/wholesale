@@ -27,7 +27,7 @@ function SupplierPage() {
 
   const { data: products = [], error: productsError } = useQuery({
     queryKey: ["supplier-products", code],
-    queryFn: () => listLiveProducts({ supplierCode: code, limit: 60 }),
+    queryFn: () => listLiveProducts({ supplierCode: code }),
     enabled: Boolean(code),
   });
 

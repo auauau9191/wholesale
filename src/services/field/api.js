@@ -77,6 +77,8 @@ async function request(path, init, binary = false) {
 }
 
 export const list = () => request("visits");
+export const expansionPage = (params) => request("expansion?" + new URLSearchParams(params));
+export const expansionAction = (payload) => request("expansion", json(payload));
 export const pilotAudit = (ref) => request("pilot/audit/" + encodeURIComponent(ref));
 export const pilotBoard = () => request("pilot");
 export const recordPilot = (payload) => request("pilot", json(payload));
