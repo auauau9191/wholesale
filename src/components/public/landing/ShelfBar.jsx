@@ -33,14 +33,16 @@ export default function ShelfBar({ category, open, onToggle }) {
               {category.products.map((product) => (
                 <li key={product.name} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
                   <span className="text-lead">{product.name}</span>
-                  <span className="tabular text-lead">from US${product.from.toFixed(2)}</span>
+                  <span className="tabular text-lead">
+                    {product.from === null ? "Price unavailable" : `from US$${product.from.toFixed(2)}`}
+                  </span>
                   <span className="w-full text-body text-ink-soft">
-                    Supplier {product.supplier} · MOQ {product.moq.toLocaleString("en-AU")}
+                    Supplier {product.supplier} · {product.moq === null ? "MOQ unavailable" : `MOQ ${product.moq.toLocaleString("en-AU")}`}
                   </span>
                 </li>
               ))}
               {category.products.length === 0 ? (
-                <li className="py-3 text-body text-ink-soft">Samples are being shelved here now.</li>
+                <li className="py-3 text-body text-ink-soft">No products to display in this category yet.</li>
               ) : null}
             </ul>
             <p className="pb-2 text-label text-ink-soft">

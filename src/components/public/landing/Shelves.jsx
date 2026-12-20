@@ -1,7 +1,7 @@
 import { useState } from "react";
 import ShelfBar from "@/components/public/landing/ShelfBar";
 
-/** The shelves: one giant word, ten categories, the samples inside them. */
+/** A selection of live catalogue categories. */
 export default function Shelves({ shelves }) {
   const [open, setOpen] = useState(shelves[0]?.code ?? null);
   const half = Math.ceil(shelves.length / 2);
@@ -13,8 +13,7 @@ export default function Shelves({ shelves }) {
         Shelves
       </h2>
       <p className="mt-5 max-w-[620px] text-lead leading-[26px] text-ink-soft">
-        Ten categories open at launch, twenty verified suppliers in each, and room for a hundred.
-        A few of the samples waiting now:
+        Open a category to compare products, minimum order quantities and starting prices.
       </p>
 
       <div className="mt-10 grid gap-x-8 gap-y-2 md:grid-cols-2">
@@ -33,8 +32,7 @@ export default function Shelves({ shelves }) {
       </div>
 
       <p className="mt-8 max-w-[620px] text-body text-ink-soft">
-        New categories open after each round of factory visits; members hear first and can ask for
-        one.
+        Members can suggest new categories for upcoming factory visits.
       </p>
     </section>
   );

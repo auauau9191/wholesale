@@ -207,6 +207,12 @@ test("public catalogue excludes inactive sources, staff notes and every real war
   assert.deepEqual(result.samples, []);
   assert.deepEqual(result.supplier.checks_passed, []);
   assert.equal(result.shelves[0].products.length, 1);
+  assert.equal(result.shelves[0].products[0].from, null);
+  assert.equal(result.shelves[0].products[0].moq, null);
+  const priced = table({ ...product, moq: 500, price_tiers: [{ fob_usd: 3 }, {}, { fob_usd: 2 }] });
+  const [listing] = (await showcase({ ...real, Product: priced }, "P", day)).shelves[0].products;
+  assert.equal(listing.from, 2);
+  assert.equal(listing.moq, 500);
   for (const patch of [
     { Category: table({ code: "C", is_demo: false, is_live: false }) },
     { Supplier: table({ ...source, is_demo: true }) },

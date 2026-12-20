@@ -2,6 +2,12 @@ import { toItems } from "../services/paging.js";
 import { memberRecord } from "./backend/browserPolicy.server.js";
 import { currentSignedSpec, singleRow } from "./catalogueEvidence.server.js";
 
+function startingPrice(tiers) {
+  if (!Array.isArray(tiers)) return null;
+  const prices = tiers.map((tier) => tier?.fob_usd).filter((price) => Number.isFinite(price) && price > 0);
+  return prices.length ? Math.min(...prices) : null;
+}
+
 // The welcome page runs without a member. Keep all joins in the example
 // product's dataset and never look up a real warehouse tag for this page.
 export async function showcase(entities, productId, day) {
@@ -53,12 +59,8 @@ export async function showcase(entities, productId, day) {
         .map((item) => ({
           name: item.name,
           supplier: item.supplier_code,
-          moq: item.moq,
-          from: Math.min(
-            ...(item.price_tiers?.length ? item.price_tiers : [{ fob_usd: 0 }]).map(
-              (tier) => Number(tier.fob_usd) || 0,
-            ),
-          ),
+          moq: Number.isSafeInteger(item.moq) && item.moq > 0 ? item.moq : null,
+          from: startingPrice(item.price_tiers),
         })),
     };
   });
