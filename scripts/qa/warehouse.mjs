@@ -1,3 +1,4 @@
+import { normaliseBarcode, spacedBarcode } from "../../warehouse/barcodes.js";
 import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -132,6 +133,47 @@ export async function warehouseScenario({ admin, people, call, signIn, button, w
   assert.deepEqual(await totals(green), [0, 0, 0]);
   assert.equal((await board()).portfolio.products.length, 1);
   console.log("PASS signed specifications, stock separation, QC, hub isolation, replay and opening costs");
+  const lookup = (payload, actor = "lin") => call(actor, "warehouse/labels", payload);
+  async function labels(input, actor) {
+    const response = await lookup(input, actor);
+    assert.equal(response.status, 200);
+    return (await response.json()).labels;
+  }
+  const sheet = await labels({ batch: plan.batch }, "mei");
+  assert.deepEqual(
+    sheet.map((l) => l.kind),
+    ["batch", "master", "sample"],
+  );
+  assert.equal(new Set(sheet.map((l) => l.barcode)).size, 3);
+  for (const l of sheet) {
+    assert.equal(normaliseBarcode(l.barcode), l.barcode);
+    assert.deepEqual(await labels({ barcode: spacedBarcode(l.barcode) }), [l]);
+    for (const column of ["right_ref", "costs", "buyer", "document_ref"]) assert.equal(column in l, false);
+  }
+  const syd = await labels({ batch: "SYD-001" });
+  assert.equal((await lookup({ barcode: syd[0].barcode }, "mei")).status, 404);
+  assert.equal((await lookup({ barcode: sheet[0].barcode }, "review")).status, 403);
+  assert.equal((await lookup({ barcode: "9600000000000000" })).status, 400);
+  assert.equal((await lookup({ barcode: "https://example.test" })).status, 400);
+  const replace = {
+    action: "relabel",
+    batch: plan.batch,
+    barcode: sheet[1].barcode,
+    note: "Damaged sticker",
+  };
+  await fail({ ...replace, note: " " }, "invalid");
+  const ids = [randomUUID(), randomUUID()];
+  const swaps = await Promise.all(ids.map((id) => request(replace, "lin", id)));
+  assert.deepEqual(swaps.map((r) => r.status).sort(), [200, 409]);
+  const changed = await swaps.find((r) => r.ok).json();
+  assert.deepEqual(await write(replace, "lin", ids[swaps.findIndex((r) => r.ok)]), changed);
+  assert.equal((await lookup({ barcode: replace.barcode })).status, 404);
+  const [reissued] = await labels({ barcode: changed.barcode });
+  assert.equal(reissued.tag, sheet[1].tag);
+  assert.equal(reissued.state, "sealed");
+  assert.equal((await batch(plan.batch)).sealed, 1);
+  assert.equal((await batch(plan.batch)).history.length, 4);
+  console.log("PASS label scope, checksum, one concurrent replacement, retired codes and idempotent replay");
   const race = await Promise.all(
     ["ONE", "TWO"].map((buyer) => request({ ...hold("ORDER-" + buyer, 1, "SYD-001"), buyer })),
   );
@@ -194,6 +236,9 @@ export async function warehouseScenario({ admin, people, call, signIn, button, w
   await fail({ ...claim, buyer: "C3", right: "QLD-3" }, "sample");
   await write({ action: "sendSample", tag: fallback.tag });
   await fail({ action: "sendSample", tag: fallback.tag }, "sample");
+  const sent = syd.find((l) => l.kind === "sample");
+  assert.equal((await labels({ barcode: sent.barcode }))[0].state, "sent");
+  await fail({ ...replace, batch: sent.batch, barcode: sent.barcode }, "sample");
   assert.equal((await batch("BNE-001")).sealed, 1);
   assert.equal((await batch("BNE-001")).free, 0);
   console.log("PASS one right and one serialised unit, preferred hub, fallback and master protection");
@@ -254,6 +299,123 @@ export async function warehouseScenario({ admin, people, call, signIn, button, w
   assert.equal((await batch("TEST-99")).available, 10);
   console.log("PASS warehouse UI EN/TR, estimate, incoming batch, QC, hold, release and mobile widths");
 
+  const isChromium = p.context().browser().browserType().name() === "chromium";
+  await button(p, "Barcode labels");
+  await wait(p, "Labels to print");
+  await snapshot("labels");
+  const current = await labels({ batch: "TEST-99" });
+  const sample = current.find((l) => l.kind === "sample");
+  const number = sample.barcode;
+  const printPdf = async (name) => {
+    if (isChromium) await p.pdf({ path: "qa-report/field/" + name + ".pdf", preferCSSPageSize: true });
+  };
+  await printPdf("labels-a4");
+  await p.locator("[name=paper]").selectOption("roll");
+  await printPdf("labels-roll");
+  await p.locator("[name=print-label]").selectOption(number);
+  assert.equal(await p.locator(".stock-print .stock-sticker").count(), 1);
+  const frame = await p.locator(".sticker-preview svg").evaluate(async (svg) => {
+    const image = new Image();
+    const copy = svg.cloneNode(true);
+    copy.setAttribute("width", "882");
+    copy.setAttribute("height", "216");
+    image.src =
+      "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 960;
+    canvas.height = 320;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, 960, 320);
+    context.drawImage(image, 39, 52);
+    return canvas.toDataURL();
+  });
+  await button(p, "← Back to batch");
+  await button(p, "← All batches");
+  await button(p, "Scan label");
+  await snapshot("scan");
+  const input = p.locator("[name=barcode]");
+  await input.fill("9600000000000000");
+  await input.press("Enter");
+  await wait(p, "Check the 16 digits");
+  await input.fill(replace.barcode);
+  await input.press("Enter");
+  await wait(p, "Label unavailable");
+  await input.fill(reissued.barcode);
+  await input.press("Enter");
+  await p.locator(".scan-result").getByText("Sealed master", { exact: false }).waitFor();
+  await snapshot("master");
+  await p.locator("input[name=barcode-photo]").setInputFiles({
+    name: "sample.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(frame.split(",")[1], "base64"),
+  });
+  await p.locator(".scan-result h2").getByText(sample.tag).waitFor();
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: () => Promise.reject(new Error("denied")) },
+    });
+  });
+  await button(p, "Start camera");
+  await wait(p, "Camera unavailable");
+  assert.equal(await p.locator(".scan-result").count(), 0);
+  if (isChromium) {
+    await p.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 960;
+      canvas.height = 320;
+      const ctx = canvas.getContext("2d");
+      const stream = canvas.captureStream(12);
+      const timer = setInterval(() => ctx.drawImage(image, 0, 0), 80);
+      window.fixtureTrack = stream.getVideoTracks()[0];
+      navigator.mediaDevices.getUserMedia = async () => stream;
+      window.clearFrames = () => clearInterval(timer);
+    }, frame);
+    await button(p, "Start camera");
+    await p.locator(".scan-result h2").getByText(sample.tag).waitFor();
+    assert.equal(
+      await p.evaluate(() => {
+        window.clearFrames();
+        return window.fixtureTrack.readyState;
+      }),
+      "ended",
+    );
+    console.log("PASS image from printed SVG decoded through a simulated live camera, video track stopped");
+  } else {
+    await input.fill(number);
+    await input.press("Enter");
+    await wait(p, "Open batch");
+  }
+  await button(p, "View label");
+  await p.getByText("Replace a lost or damaged label").click();
+  await fill("label-note", "Torn during handling");
+  await button(p, "Retire and replace barcode");
+  await p.waitForFunction((old) => document.querySelector("[name=print-label]")?.value !== old, number);
+  await wait(p, "Labels to print");
+  const after = (await labels({ batch: "TEST-99" })).find((l) => l.tag === sample.tag);
+  assert.notEqual(after.barcode, number);
+  assert.equal(await p.locator("[name=print-label]").inputValue(), after.barcode);
+  assert.equal((await lookup({ barcode: number })).status, 404);
+  assert.equal((await batch("TEST-99")).available, 10);
+  if (isChromium) {
+    await write({ ...plan, batch: "MANY", master: 0, samples: 18, ready: 0 });
+    await arrive("MANY");
+    await write(qc("MANY"));
+    await button(p, "← Back to batch");
+    await button(p, "← All batches");
+    await button(p, "Refresh");
+    await p.locator(".entry").filter({ hasText: "MANY" }).first().click();
+    await button(p, "Barcode labels");
+    await wait(p, "Labels to print");
+    assert.equal(await p.locator(".stock-sheet").count(), 2);
+    await printPdf("labels-19");
+  }
+  console.log("PASS A4 and roll preview, scanner entry, photo decode, denied camera and tracked replacement");
   // An inspected return can remain unavailable indefinitely. Retiring a
   // specification also stops further allocations on every matching batch.
   await write(hold("DAMAGED", 2, "TEST-99"));

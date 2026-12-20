@@ -21,7 +21,7 @@ The restore drill copies both schemas to a second local database in the same clu
 
 ## Isolation and access
 
-- The migration lives outside the field migration directory. It depends on the accepted supplier register and creates a separate schema and a non-login role. The local runner explicitly grants this role to the temporary service login.
+- The migrations live outside the field migration directory. Apply them in filename order after the accepted supplier register. The first creates a separate schema and a non-login role. The local runner explicitly grants this role to the temporary service login.
 - Access requires `FIELD_WAREHOUSE=1`, an active authenticated staff account, service database permissions and a `warehouse.access` row with BNE, SYD or ALL scope. The Worker checks scope on reads, changes and request replays. Database policies restrict the tables to the service role. Staff do not connect to the database directly.
 - The interface needs a connection. Warehouse commands never enter the field offline queue. Refresh reads current availability. Each successful command and result is recorded with its request ID, time, actor and batch in the same transaction.
 - Only a trusted source can supply sign-offs, sample rights and receipts. Database grants exclude writes to these tables by the Worker. The fixture supplies these records directly. No business document or live payment is verified by this extension.
@@ -33,6 +33,15 @@ The restore drill copies both schemas to a second local database in the same clu
 3. Claim a sample against an unexpired, pre-authorised buyer right. The right and one matching sample are linked atomically. Queensland and the Northern Territory prefer Brisbane. Other states and territories prefer Sydney. If necessary the other hub can fulfil the same variant and revision, subject to staff access. A master cannot be claimed or sent.
 4. Hold ready units from one batch at its entered wholesale price. The rehearsal assumes a 15-minute hold. Availability excludes active holds and committed orders exactly once. Cancellation or expiry frees the stock. A matching receipt for the buyer, order and amount is required to confirm. Confirmation after expiry or cancellation flags reconciliation and leaves stock alone.
 5. Dispatch a confirmed order. Returned quantities stay unavailable until a QC decision releases or quarantines the entire return. Receipt processing, dispatch and returns in this rehearsal are internal state changes only.
+
+## Barcode labels and lookup
+
+Open a batch and choose **Barcode labels**. Each batch has its own Code 128 C label from planning. Passing QC creates separate labels for the sealed master and each free sample. Dispatched samples can still be looked up and cannot be reissued. A batch label identifies the lot, never a particular saleable unit. Human-readable tags and batch codes stay stable even if a sticker is replaced.
+
+- Print all current labels, samples only, or one selected label. A4 uses 18 cut-out labels per page. The single-label roll uses 62 × 40 mm stock. Use actual size, disable page headers and footers and measure a test print. Each sticker has a 16-digit internal identifier with a check digit. The number carries no price, customer data or URL. These are local warehouse identifiers with no external retail registration.
+- Choose **Scan label** to use a scanner that types digits and Enter, enter the number by hand, or use a camera or still photo. Keep one barcode horizontal and both white margins visible. Camera capture needs a secure context. It stops after a read, when the page is hidden, on exit or after 45 seconds. Frames and photos are decoded on the device. The lookup applies current hub access and returns the matching item and signed revision without changing stock.
+- A normal reprint keeps the identifier. Remove the old sticker. For a lost or damaged label, choose that individual label and give a reason under **Replace a lost or damaged label**. Replacement retires the previous number and records both numbers, operator, time and reason in the batch history. A barcode alone cannot authorise dispatch or prove possession.
+- The QA runner exercises a generated barcode image, a simulated Chromium camera, photo decoding in both browsers and permission denial. Chromium also saves A4 and roll PDFs under `qa-report/field/`. These contain disposable fixture IDs. Keep them away from real goods. Hardware alignment, focus and scanner behaviour still need a physical rehearsal.
 
 ## Opening investment
 

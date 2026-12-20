@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { barcode, labelLookup, replaceLabel } from "./labels.js";
 import { check, parse, reply } from "../field/media.js";
 import { investment, portfolio, estimate, quantities, costFields } from "./costs.js";
 
@@ -36,6 +37,7 @@ const command = z.strictObject({
   data: z.union([
     receive,
     order,
+    z.strictObject({ action: z.literal("relabel"), batch: code, barcode, note: label }),
     z.strictObject({ action: z.literal("cost"), batch: code, costs: costFields }),
     z.strictObject({ action: z.literal("arrive"), batch: code }),
     z.strictObject({ action: z.enum(["pass", "block"]), batch: code, note: label }),
@@ -147,6 +149,7 @@ async function batchAction(db, scope, c) {
     return { batch: c.batch, stage: "transit" };
   }
   const b = await findBatch(db, scope, c.batch);
+  if (c.action === "relabel") return replaceLabel(db, b, c);
   if (c.action === "cost") {
     // Never re-price an existing hold. Complete missing fields only.
     check(
@@ -301,17 +304,20 @@ export async function warehouse(db, staff, request, path) {
   const read = request.method === "GET" && path === "/api/warehouse";
   const preview = path === "/api/warehouse/estimate" && request.method === "POST";
   const write = path === "/api/warehouse" && request.method === "POST";
-  check(read || preview || write, 404, "route");
+  const lookup = path === "/api/warehouse/labels" && request.method === "POST";
+  check(read || preview || lookup || write, 404, "route");
   const payload = read ? null : await parse(request);
-  await db.query(read ? "begin isolation level repeatable read read only" : "begin");
+  await db.query(!write ? "begin isolation level repeatable read read only" : "begin");
   try {
     const user = await one(db, "select hub from warehouse.access where staff=$1", [staff.id]);
     check(user, 403, "warehouse");
     const result = read
       ? await board(db, user.hub)
-      : preview
-        ? investment(estimate.parse(payload))
-        : await execute(db, staff, user.hub, command.parse(payload));
+      : lookup
+        ? await labelLookup(db, user.hub, payload)
+        : preview
+          ? investment(estimate.parse(payload))
+          : await execute(db, staff, user.hub, command.parse(payload));
     await db.query("commit");
     return reply(result);
   } catch (err) {

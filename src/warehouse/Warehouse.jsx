@@ -1,9 +1,12 @@
 import React, { useEffect, useState, useRef } from "react";
-import { ChevronRight, Plus, RefreshCw } from "lucide-react";
-import { stockAction, stockBoard } from "../services/field/api.js";
+import { ChevronRight, Plus, RefreshCw, Printer, ScanBarcode } from "lucide-react";
+import Scan from "./Scan.jsx";
+
+import { stockLabels, stockAction, stockBoard } from "../services/field/api.js";
 import Costs, { Breakdown, money } from "./Costs.jsx";
 import "./warehouse.css";
 
+const Labels = React.lazy(() => import("./Labels.jsx"));
 const labels = {
   transit: ["In transit", "Yolda"],
   qc: ["QC hold", "Kontrol bekliyor"],
@@ -31,9 +34,14 @@ const labels = {
   quarantine: ["Quarantine", "Karantinaya al"],
   claim: ["Claim free sample", "Numune ayır"],
   sendSample: ["Dispatch sample", "Numuneyi gönder"],
+  relabel: ["Barcode replaced", "Barkod yenilendi"],
   cost: ["Costs updated", "Maliyetler güncellendi"],
 };
 const errors = {
+  barcode: [
+    "Label unavailable. Check the number, hub and whether a replacement was issued.",
+    "Etiket bulunamadı. Numarayı, depoyu ve etiketin yenilenip yenilenmediğini kontrol edin.",
+  ],
   warehouse: ["This action needs access to the assigned hub.", "İlgili depoya erişim gerekli."],
   invalid: [
     "Check quantities, codes and amounts. Use letters, digits and hyphens for codes.",
@@ -118,7 +126,7 @@ function Order({ o, t, submit }) {
     </div>
   );
 }
-function Batch({ b, t, board, submit, execute, busy }) {
+function Batch({ b, t, board, submit, execute, busy, print }) {
   const [note, setNote] = useState("");
   const stage = (action) => submit({ batch: b.code, action, ...(action === "arrive" ? {} : { note }) });
   return (
@@ -155,6 +163,12 @@ function Batch({ b, t, board, submit, execute, busy }) {
         ))}
       </div>
       <fieldset disabled={busy}>
+        <div className="row label-trigger">
+          <button onClick={() => print(b.code)}>
+            <Printer />
+            {t("Barcode labels", "Barkod etiketleri")}
+          </button>
+        </div>
         {b.stage === "transit" && (
           <button className="primary" onClick={() => stage("arrive")}>
             {t(...labels.arrive)}
@@ -260,6 +274,8 @@ function Batch({ b, t, board, submit, execute, busy }) {
                   h.result.order,
                   h.result.tag,
                   h.result.qty,
+                  h.result.previous,
+                  h.result.barcode,
                   h.note,
                 ]
                   .filter(Boolean)
@@ -405,6 +421,7 @@ function Inventory({ board, t, open, submit, busy }) {
 }
 
 export default function Warehouse({ t, online, back, expired }) {
+  const [sheet, setSheet] = useState(null);
   const [board, show] = useState(null),
     [page, nav] = useState(""),
     [error, fail] = useState(""),
@@ -412,6 +429,7 @@ export default function Warehouse({ t, online, back, expired }) {
   const lock = useRef(false),
     retry = useRef(null);
   const open = (p) => {
+    setSheet(null);
     nav(p);
     fail("");
     window.scrollTo(0, 0);
@@ -434,7 +452,26 @@ export default function Warehouse({ t, online, back, expired }) {
       working(false);
     }
   }
-  const refresh = () => execute(async () => show(await stockBoard()));
+  const refresh = () =>
+    execute(async () => {
+      const next = await stockBoard();
+      show(next);
+      if (page === "scan" || sheet) open("");
+    });
+  const openBatch = (code) =>
+    execute(async () => {
+      const next = await stockBoard();
+      show(next);
+      if (!next.batches.some((b) => b.code === code)) throw new Error("barcode");
+      open(code);
+    });
+  async function loadSheet(batch, focus) {
+    const { labels } = await stockLabels({ batch });
+    if (focus && !labels.some((l) => l.barcode === focus && l.state !== "sent")) throw new Error("barcode");
+    open(batch);
+    setSheet({ batch, focus, labels });
+  }
+  const print = (batch, focus) => execute(() => loadSheet(batch, focus));
   useEffect(() => {
     if (online) refresh();
   }, [online]);
@@ -446,33 +483,55 @@ export default function Warehouse({ t, online, back, expired }) {
       const next = await stockBoard();
       retry.current = null;
       show(next);
-      open(result.batch);
+      if (data.action === "relabel") await loadSheet(result.batch, result.barcode);
+      else open(result.batch);
     });
   const b = board?.batches.find((x) => x.code === page);
   return (
     <section className="stock">
       <div className="between">
-        <button disabled={busy} className="plain" onClick={() => (page ? open("") : back())}>
-          ← {page ? t("All batches", "Tüm partiler") : t("Factory visits", "Fabrika ziyaretleri")}
+        <button
+          disabled={busy}
+          className="plain"
+          onClick={() => (sheet ? open(sheet.batch) : page ? open("") : back())}
+        >
+          ←{" "}
+          {sheet
+            ? t("Back to batch", "Partiye dön")
+            : page
+              ? t("All batches", "Tüm partiler")
+              : t("Factory visits", "Fabrika ziyaretleri")}
         </button>
-        <button disabled={busy || !online} onClick={refresh}>
-          <RefreshCw />
-          {t("Refresh", "Yenile")}
-        </button>
+        {!sheet && page !== "scan" && (
+          <button disabled={busy || !online} onClick={refresh}>
+            <RefreshCw />
+            {t("Refresh", "Yenile")}
+          </button>
+        )}
       </div>
       <div className="between stock-title">
         <h1>
-          {b
-            ? b.code
-            : page === "new"
-              ? t("Plan a batch", "Parti planla")
-              : t("Australian warehouse", "Avustralya deposu")}
+          {sheet
+            ? t("Barcode labels", "Barkod etiketleri")
+            : page === "scan"
+              ? t("Scan a label", "Etiket tara")
+              : b
+                ? b.code
+                : page === "new"
+                  ? t("Plan a batch", "Parti planla")
+                  : t("Australian warehouse", "Avustralya deposu")}
         </h1>
         {!page && board && online && (
-          <button className="primary" disabled={busy || !board.specs.length} onClick={() => open("new")}>
-            <Plus />
-            {t("New batch", "Yeni parti")}
-          </button>
+          <div className="row">
+            <button disabled={busy} onClick={() => open("scan")}>
+              <ScanBarcode />
+              {t("Scan label", "Etiket tara")}
+            </button>
+            <button className="primary" disabled={busy || !board.specs.length} onClick={() => open("new")}>
+              <Plus />
+              {t("New batch", "Yeni parti")}
+            </button>
+          </div>
         )}
       </div>
       {error && (
@@ -489,10 +548,16 @@ export default function Warehouse({ t, online, back, expired }) {
         <p>{t("Reconnect to see stock.", "Stok için internete bağlanın.")}</p>
       ) : !board ? (
         busy && <div className="loading" aria-busy="true" />
+      ) : sheet ? (
+        <React.Suspense fallback={<div className="loading" aria-busy="true" />}>
+          <Labels key={sheet.focus || sheet.batch} {...{ t, sheet, busy, submit, execute }} />
+        </React.Suspense>
+      ) : page === "scan" ? (
+        <Scan {...{ t, execute, busy, print }} open={openBatch} clear={() => fail("")} />
       ) : page === "new" ? (
         <Costs {...{ board, t, submit, execute, busy }} />
       ) : b ? (
-        <Batch key={b.code + b.history.length} {...{ t, b, board, submit, execute, busy }} />
+        <Batch key={b.code + b.history.length} {...{ t, b, board, submit, execute, busy, print }} />
       ) : (
         <>
           {!board.specs.length && (

@@ -77,6 +77,7 @@ async function request(path, init, binary = false) {
 }
 
 export const list = () => request("visits");
+export const stockLabels = (input) => request("warehouse/labels", json(input));
 export const stockBoard = () => request("warehouse");
 export const estimateBatch = (payload) => request("warehouse/estimate", json(payload));
 export const stockAction = (data, requestId) => request("warehouse", json({ data, requestId }));

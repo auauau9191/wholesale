@@ -110,3 +110,128 @@
     grid-template-columns: 1.2fr 1fr;
   }
 }
+.label-trigger {
+  margin: 12px 0;
+}
+.stock-camera {
+  position: relative;
+  aspect-ratio: 3;
+  overflow: hidden;
+  background: #23290f;
+  border-radius: 8px;
+}
+.stock-camera video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stock-camera::after {
+  content: "";
+  position: absolute;
+  inset: 50% 6% auto;
+  border-top: 2px solid #d3f178;
+  pointer-events: none;
+}
+.scan-result {
+  padding: 16px;
+  border: 1px solid var(--accent);
+  margin: 0 0 16px;
+  border-radius: 8px;
+}
+.scan-result h2 {
+  margin: 8px 0;
+}
+.stock .label-editor > button {
+  margin: 0 0 18px;
+}
+.sticker-preview {
+  display: grid;
+  justify-items: center;
+  margin: 8px 0 16px;
+  padding: 20px 4px 12px;
+  background: #eef0ea;
+  border-radius: 10px;
+}
+.sticker-preview .row {
+  margin: 12px 0 0;
+}
+.stock-sticker {
+  font:
+    8pt/1.25 Arial,
+    sans-serif;
+  background: #fff;
+  color: #000;
+  box-sizing: border-box;
+  width: 62mm;
+  height: 40mm;
+  padding: 1.6mm 2.8mm;
+  overflow: hidden;
+  break-inside: avoid;
+  letter-spacing: 0;
+  text-align: left;
+}
+.stock-sticker > div,
+.stock-sticker > strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.stock-sticker > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  font-size: 7.8pt;
+  text-transform: uppercase;
+}
+.stock-sticker > strong {
+  font: bold 10pt/1.3 monospace;
+}
+.stock-sticker > .long-code {
+  font-size: 7pt;
+  line-height: 1.85;
+}
+.stock-sticker > svg {
+  display: block;
+  width: 55.2mm;
+  margin: 1.3mm auto 0;
+  height: 13mm;
+}
+.stock-sticker > span {
+  display: block;
+  text-align: center;
+  font: 9pt/1.35 monospace;
+  letter-spacing: 0.18mm;
+}
+.stock-print {
+  display: none;
+}
+@media print {
+  body:has(.stock-print) > :not(.stock-print) {
+    display: none !important;
+  }
+  html:has(.stock-print),
+  body:has(.stock-print) {
+    background: white;
+    margin: 0;
+    padding: 0;
+  }
+  .stock-print {
+    display: block;
+    color: #000;
+  }
+  .stock-print > div + div {
+    break-before: page;
+  }
+  .stock-sheet {
+    display: grid;
+    width: 186mm;
+    grid-template-columns: repeat(3, 62mm);
+    grid-auto-rows: 40mm;
+    margin: 0 auto;
+    padding-top: 18mm;
+  }
+  .stock-sheet .stock-sticker {
+    outline: 0.15mm dashed #aaa;
+    outline-offset: -0.15mm;
+  }
+}

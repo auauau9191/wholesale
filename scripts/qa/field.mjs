@@ -711,7 +711,11 @@ try {
     await admin.query(readFileSync(root + f, "utf8"));
   }
   if (stock) {
-    await admin.query(readFileSync("warehouse/migrations/20261220011000_warehouse.sql", "utf8"));
+    for (const migration of readdirSync("warehouse/migrations")
+      .filter((n) => n.endsWith(".sql"))
+      .sort()) {
+      await admin.query(readFileSync("warehouse/migrations/" + migration, "utf8"));
+    }
     await admin.query("grant lotwise_warehouse_access to lotwise_field_worker");
   }
   await admin.query("alter role lotwise_field_worker login");

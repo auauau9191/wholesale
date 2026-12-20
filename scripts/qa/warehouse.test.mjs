@@ -1,6 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { normaliseBarcode, spacedBarcode } from "../../warehouse/barcodes.js";
 import { estimate, investment, portfolio } from "../../warehouse/costs.js";
+
+test("internal barcodes reject each single-digit error, pasted URLs, foreign prefixes and extra text", () => {
+  const code = "9600000000000014";
+  assert.equal(normaliseBarcode(spacedBarcode(code)), code);
+  assert.equal(normaliseBarcode(" " + code + "\r\n"), code);
+  for (let i = 0; i < code.length; i++) {
+    const other = code.slice(0, i) + ((Number(code[i]) + 1) % 10) + code.slice(i + 1);
+    assert.equal(normaliseBarcode(other), null);
+  }
+  for (const bad of [
+    null,
+    Number(code),
+    code + "X",
+    "https://example.test/" + code,
+    "0000000000000000",
+    "96000000000000",
+    "96 00000000000014",
+  ]) {
+    assert.equal(normaliseBarcode(bad), null);
+  }
+});
 
 const input = {
   master: 1,
