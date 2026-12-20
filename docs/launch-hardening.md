@@ -26,7 +26,7 @@ Read `qa-report/release-all.json` for the full run. Subsets write `release-field
 
 Rendered public and member pages go through `scripts/qa/check.mjs` at seven widths from 360 to 2560 pixels. The checks include overflow, content visibility, links, console errors and axe at 390 and 1440. Review the images in `qa-report/gate-member-preview/` and `qa-report/gate-member-expansion/`. The replay uses captured HTML. Interactive checks run separately in Chromium against the local Worker. The disabled-preview suite uses the legacy entity fixtures. The signed-out homepage also runs with reduced motion both on and off to catch differences between the server and browser render.
 
-The isolated GitHub workflow targets review-ready pull requests into `main` or `site-rebuild` and supports manual dispatch. It requests read-only repository access. It keeps the summary for seven days. The older public-page quality workflow remains separate. Stacked drafts do not trigger this release workflow.
+The isolated GitHub workflow targets review-ready pull requests into `main` or `site-rebuild` and supports manual dispatch. It requests read-only repository access. It keeps the summary for seven days. The older public-page quality workflow remains separate. Code and workflow pushes to `phase6/launch-hardening` also run the checks so the stacked draft can be tested in isolation. Documentation-only pushes to that branch are skipped. The job has no deployment step.
 
 ## What the assertions cover
 
