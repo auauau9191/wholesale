@@ -1,0 +1,98 @@
+// Exercise only a disposable local fixture. Never dump a hosted database.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import pg from "pg";
+
+async function inventory(db) {
+  const { rows } = await db.query(
+    "select tablename from pg_tables where schemaname='field' order by tablename",
+  );
+  const result = {};
+  for (const { tablename } of rows) {
+    assert.match(tablename, /^[a-z_]+$/);
+    // Compare every row, including event snapshots, ACL mappings and binary parts.
+    result[tablename] = (
+      await db.query(
+        "select encode(sha256(convert_to(to_jsonb(t)::text,'UTF8')),'hex') as digest from field." +
+          tablename +
+          " t order by digest",
+      )
+    ).rows;
+  }
+  result.sequences = (
+    await db.query(
+      "select sequencename,last_value from pg_sequences where schemaname='field' order by sequencename",
+    )
+  ).rows;
+  return result;
+}
+
+export async function restoreDrill(admin, source) {
+  assert.match(source, /^postgresql:\/\/postgres@127\.0\.0\.1:\d+\/postgres$/);
+  const name = "restore_" + randomUUID().replaceAll("-", "");
+  const target = source.replace(/\/postgres$/, "/" + name);
+  const directory = mkdtempSync(join(tmpdir(), "field-recovery-"));
+  const archive = join(directory, "fixture.dump");
+  const db = new pg.Client(target);
+  let created = false;
+  try {
+    const before = await inventory(admin);
+    assert.ok(before.supplier_visits.length && before.parts.length && before.events.length);
+    execFileSync("pg_dump", [
+      "--no-password",
+      "--format=custom",
+      "--schema=field",
+      "--file",
+      archive,
+      source,
+    ]);
+    await admin.query("create database " + name + " template template0");
+    created = true;
+    execFileSync("pg_restore", [
+      "--no-password",
+      "--single-transaction",
+      "--exit-on-error",
+      "--dbname",
+      target,
+      archive,
+    ]);
+    await db.connect();
+    assert.deepEqual(await inventory(db), before);
+    const check = await db.query(`
+      select count(*) as bad from field.files f
+      left join lateral (select count(*) as n, sum(octet_length(p.content)) as bytes,
+        array_agg(encode(sha256(p.content),'hex') order by p.part) as parts,
+        encode(sha256(string_agg(p.content,''::bytea order by p.part)),'hex') as digest
+        from field.parts p where p.file=f.id) media on true
+      where f.visit is not null and
+       (media.bytes is distinct from f.bytes or media.digest is distinct from f.digest or media.parts is distinct from f.hashes)`);
+    assert.equal(Number(check.rows[0].bad), 0);
+    await db.query("set role lotwise_field_worker");
+    assert.equal(
+      (await db.query("select * from field.supplier_visits")).rowCount,
+      before.supplier_visits.length,
+    );
+    await assert.rejects(db.query("update field.staff set active=false where false"), { code: "42501" });
+    await assert.rejects(db.query("delete from field.events where false"), { code: "42501" });
+    await assert.rejects(db.query("update field.suppliers set legal_key='dummy' where false"), {
+      code: "42501",
+    });
+    await assert.rejects(
+      db.query(
+        "insert into field.files(id,owner,bytes,digest) select gen_random_uuid(),id,1,repeat('0',64) from field.staff limit 1",
+      ),
+      { code: "LW064" },
+    );
+    console.log(
+      "PASS isolated pg_dump / pg_restore, record and media digests, sequences, role permissions and capacity trigger",
+    );
+  } finally {
+    await db.end();
+    if (created) await admin.query("drop database " + name);
+    rmSync(directory, { recursive: true, force: true });
+  }
+}

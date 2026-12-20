@@ -55,6 +55,7 @@ export default function Editor({
   queue,
   busy,
   remote,
+  overview,
   resolve,
   retry,
   cancel,
@@ -64,6 +65,7 @@ export default function Editor({
   const [kind, setKind] = useState("registration");
   const [product, setProduct] = useState("");
   const [note, setNote] = useState("");
+  const [decision, confirmIdentity] = useState("");
   const [reject, setReject] = useState("");
   const b = v.body;
   const reviewer = staff.role === "reviewer";
@@ -73,6 +75,8 @@ export default function Editor({
   const update = (patch) => edit({ ...v, body: { ...b, ...patch } });
   const productName = (p) => p.name || p.tag || t("Unnamed product", "İsimsiz ürün");
   const reference = b.products.find((p) => p.id === product);
+  const confirmation = [v.version, v.match].join("/");
+  const canLink = v.match === "new" || v.match?.startsWith("S-");
   const lastReturn = v.history.findLast((e) => e.action === "return");
   return (
     <>
@@ -82,6 +86,7 @@ export default function Editor({
       </button>
       <h1>{b.company.legal || t("New visit", "Yeni ziyaret")}</h1>
       <p className="meta">
+        {v.supplier && v.supplier + " · "}
         {v.candidate && "C-" + v.candidate + " · "}
         {v.owner || staff.code} · {t(...statuses[v.status])} · {saved}
       </p>
@@ -155,7 +160,7 @@ export default function Editor({
           <details>
             <summary>{t("Reference numbers", "Referans numaraları")}</summary>
             <p>
-              {t("Supplier", "Tedarikçi")} · {b.supplierId}
+              {t("Candidate ID", "Aday kimliği")} · {b.supplierId}
             </p>
             <p>
               {t("Facility", "Tesis")} · {b.facilityId}
@@ -175,6 +180,12 @@ export default function Editor({
             {t(
               "Aim for three different products. Match each sample to its physical tag. Use letters, digits and hyphens.",
               "Üç farklı ürün hedefleyin. Her numuneyi fiziksel etiketiyle eşleştirin. Harf, rakam ve kısa çizgi kullanın.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Use the same supplier model code on repeat visits. Products without a code stay out of launch totals.",
+              "Tekrar ziyaretlerde aynı model kodunu kullanın. Kodsuz ürünler açılış toplamlarına eklenmez.",
             )}
           </p>
           {b.products.map((p, i) => (
@@ -338,9 +349,26 @@ export default function Editor({
                   )}
                 </p>
               )}
+              {!overview?.reviewer && (
+                <p className="warning">
+                  {t(
+                    "Use Sync draft until an independent reviewer is available.",
+                    "Bağımsız incelemeci atanana kadar Taslağı eşitle seçeneğini kullanın.",
+                  )}
+                </p>
+              )}
+              {(!b.company.registration?.trim() ||
+                !b.files.some((f) => f.kind === "registration" && !f.product)) && (
+                <p>
+                  {t(
+                    "For approval, enter a registration number and attach a registration document to the entire visit.",
+                    "Onay için kayıt numarasını girin ve kayıt belgesini tüm ziyarete ekleyin.",
+                  )}
+                </p>
+              )}
               <button
                 className="primary"
-                disabled={busy || !complete(b) || conflict}
+                disabled={busy || !overview?.reviewer || !complete(b) || conflict}
                 onClick={() => queue("submit")}
               >
                 {t("Submit for review", "İncelemeye gönder")}
@@ -355,6 +383,40 @@ export default function Editor({
                   "Önce her dosyayı doğrulayıp inceleyin. Onaylanan ziyaret gizli kalır.",
                 )}
               </p>
+              <h2>{t("Supplier identity", "Tedarikçi kimliği")}</h2>
+              <p>
+                {b.company.legal} · {b.company.registration}
+              </p>
+              {canLink ? (
+                <label className="confirm-supplier">
+                  <input
+                    type="checkbox"
+                    checked={decision === confirmation}
+                    onChange={(e) => confirmIdentity(e.target.checked ? confirmation : "")}
+                  />
+                  {v.match === "new"
+                    ? t(
+                        "I checked the registration document. Create a new supplier.",
+                        "Kayıt belgesini kontrol ettim. Yeni tedarikçi oluştur.",
+                      )
+                    : t(
+                        "I checked the registration document. Link this visit to ",
+                        "Kayıt belgesini kontrol ettim. Ziyareti şu tedarikçiye bağla ",
+                      ) + v.match}
+                </label>
+              ) : (
+                <p className="warning">
+                  {v.match === "conflict"
+                    ? t(
+                        "The registration number and legal name disagree with the register. Return for clarification.",
+                        "Kayıt numarası ve şirket adı kayıtlarla uyuşmuyor. Açıklama için iade edin.",
+                      )
+                    : t(
+                        "Return for a registration number and a company registration file linked to the entire visit.",
+                        "Kayıt numarası ve tüm ziyarete bağlı şirket kayıt belgesi için iade edin.",
+                      )}
+                </p>
+              )}
               <label>
                 {t("Return a file or the whole visit", "Dosya veya ziyaret iadesi")}
                 <select value={reject} onChange={(e) => setReject(e.target.value)}>
@@ -381,12 +443,20 @@ export default function Editor({
                   className="primary"
                   disabled={
                     busy ||
+                    !canLink ||
+                    decision !== confirmation ||
                     !!reject ||
                     !!b.missing.trim() ||
                     !b.files.length ||
                     b.files.some((f) => !links[f.id])
                   }
-                  onClick={() => queue("accept", { note, receipts: b.files.map((f) => f.digest) })}
+                  onClick={() =>
+                    queue("accept", {
+                      note,
+                      supplierDecision: v.match,
+                      receipts: b.files.map((f) => f.digest),
+                    })
+                  }
                 >
                   {t("Accept privately", "Özel olarak onayla")}
                 </button>

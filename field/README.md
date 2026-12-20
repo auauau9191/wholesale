@@ -33,7 +33,7 @@ node scripts/qa/check.mjs --base http://127.0.0.1:4196 --paths /,/#invite=fixtur
 
 ## Dedicated hosted staging
 
-1. Confirm the separate staging project, Worker, private media tables, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh, empty Supabase staging project with Vault enabled, apply the SQL under field/supabase/migrations in filename order. Stop before the final provisioning migration if the dedicated service login has not been approved. Check migration history first. Never replay the storefront schema or either seed dataset here.
+1. Confirm the separate staging project, Worker, private media tables, Auth identities, isolated email capture and lack of production credentials with a second operator. Keep the field schema outside exposed API schemas. For a fresh, empty Supabase staging project with Vault enabled, apply the SQL under field/supabase/migrations in filename order. Skip the login provisioning migration if the dedicated service login has not been approved. Check migration history first. Never replay the storefront schema or either seed dataset here.
 2. Create staging Auth identities only for approved staff. For private setup, use Supabase Auth admin generateLink with type invite in a trusted staging environment. Match the returned email and new Auth UUID to the approved recipient before granting a role. Deliver each recipient only their own staging origin followed by /#invite= and the URL-encoded hashed_token. Treat that value as a one-time credential. Never put it in the query string, source control, screenshots or logs. The client strips the fragment and waits for password submission before verification. Close any tabs running an older app before opening the invitation.
 
    Copy the Auth UUIDs into field.staff. Use distinct people and codes. Omit the reviewer row until an independent reviewer is appointed. Use Sync draft while review is unassigned because submission locks editing. Example placeholders follow.
@@ -45,7 +45,7 @@ insert into field.staff(id,code,role) values
   ('<review-auth-uuid>', 'REVIEW-A', 'reviewer');
 ~~~
 
-3. The first four migrations leave the scoped database login disabled. The final staging-only provisioning migration creates a random password inside PostgreSQL and stores it in Vault. Configure a staging-only Hyperdrive origin using the direct Supabase host on port 5432, database postgres and user lotwise_field_worker. Use the restricted password through a trusted secret handoff. Set the origin limit to five, disable caching and require verify-full with the official Supabase CA. Keep the original app credentials separate. Keep credentials out of source control, logs and chat.
+3. The first four migrations leave the scoped database login disabled. The staging-only login provisioning migration creates a random password inside PostgreSQL and stores it in Vault. Configure a staging-only Hyperdrive origin using the direct Supabase host on port 5432, database postgres and user lotwise_field_worker. Use the restricted password through a trusted secret handoff. Set the origin limit to five, disable caching and require verify-full with the official Supabase CA. Keep the original app credentials separate. Keep credentials out of source control, logs and chat.
 
 4. Use a new Worker named lotwise-field-staging with the capped PostgreSQL configuration. R2 stays disabled. Configure only this Worker. No production routes, cron triggers, live email or payment credentials.
 
@@ -67,11 +67,31 @@ npx wrangler deploy --config field/wrangler.staging.jsonc --minify
 
 Confirm the Worker version, project reference, media limit and absence of scheduled triggers. Check that /api/config works, /api/visits returns 401 without a session and unlisted users get 403. A missing binding should give a setup error. Check actual permission boundaries before importing any real data. For rollback, disable the field route or restore the last known good field Worker version. Disable the dedicated database login if needed. Preserve all database records, local drafts and objects. Test backup restoration on a separate project before any live migration.
 
+## Supplier review and launch progress
+
+Before deploying this version, apply the additive supplier register migration to the dedicated rehearsal schema. Existing drafts and acceptance history stay intact. Earlier acceptances without a reviewed link are excluded and flagged. Preserve those rows for manual reconciliation. Old clients can still save drafts. Close older tabs and refresh the app before review.
+
+- Without an active independent reviewer, keep using Sync draft. The Worker checks for another eligible person at submission, including when an offline queue reconnects. A past visit contributor cannot accept or return that visit.
+- The reviewer checks the registration file attached to the entire visit, the registered legal name and the registration number. For the China rehearsal only, the Worker normalises letter case, Unicode width and whitespace, plus registration hyphens. It does not verify a number against an official registry. An exact match requires an explicit decision to link. A new company requires confirmation. Conflicting names or numbers require clarification before proceeding. Return the visit for corrections. Do not invent a new registration to bypass a conflict.
+- Acceptance links the original candidate and event version to a stable S-number in the same transaction. A competing acceptance must refresh and recheck the proposed match. Operator totals use only the records they can see. Reviewers see all accepted records. Drafts, returns and pending submissions add no coverage.
+- Track each distinct model by supplier and supplier model code (SKU). Repeated models count once. Missing codes or conflicting category assignments are excluded. The category breakdown uses normalised product category names. Each covered category needs at least three suppliers with three distinct models each. The 120 supplier total counts each company once. Check the separate count for suppliers with three models. These private rehearsal counts do not indicate inventory received or publication.
+
+## Local recovery drill
+
+Run the register tests, then the full drill against a disposable local PostgreSQL instance with matching major versions of pg_dump and pg_restore on PATH.
+
+~~~sh
+node --test scripts/qa/register.test.mjs
+node scripts/qa/field.mjs --wrangler --restore
+~~~
+
+The drill creates a private temporary archive and a fresh database in the same disposable cluster. It checks all field rows, sequence positions, file and part digests, restricted-role permissions and quota enforcement. It removes only the temporary restoration database and archive. It does not test hosted Auth, role recreation on a fresh cluster, offsite retention, device-only drafts or external object backups.
+
 ## Rehearsal on the trip equipment
 
 - Sign in online with the assigned operator and wait for Offline ready. Start in the browser or installed app you will use throughout. Reopen offline. Create one candidate, two categories, three distinct products and three tags. Each product currently has one candidate unit. A C-number identifies a visit candidate, not a deduplicated legal supplier. P-numbers identify product records. Keep the UUIDs for cross-checks. Relabelling keeps the previous tag reserved.
 - Select a phone photo, a document and a DJI clip transferred through Files. Classify and link each. Keep originals. Wait until copying finishes before closing. The shared staging limit is 64 MiB across all files. Use a short test clip. Check local free space, camera model and file format. Test larger media separately before relying on the workflow.
-- Use Sync draft to share with a second operator by code. Use Submit for review when ready. Reconnect in the foreground. Interrupt a large upload, force-close, reopen offline, then reconnect and retry twice. Check counts and hashes. Upload progress is recovered from the last acknowledged 4 MiB part. Keep the original through review and compare with the original camera checksum.
+- Use Sync draft to share with a second operator by code. When a reviewer is assigned, include a fictional registration number, a company registration attachment and model codes. Use Submit for review when ready. Reconnect in the foreground. Interrupt a large upload, force-close, reopen offline, then reconnect and retry twice. Check counts and hashes. Upload progress is recovered from the last acknowledged 4 MiB part. Keep the original through review and compare with the original camera checksum.
 - Have the second operator add evidence and make an overlapping edit. Inspect the server version before choosing which copy to keep. There is no automatic merge. Copy any conflicting work you want to retain before choosing Use server copy.
 - On another device, verify and download each file. Confirm byte counts and SHA-256, play the entire clip and check content and permissions. Return a document with a reason. Confirm an unrelated account has no access. Replace the file, submit and independently review again. The same rejected bytes cannot be submitted under another filename. Acceptance is private.
 - Record device, iOS version, app mode, network, tested version, free space, officer IDs, visit and file IDs, elapsed time, failures, reviewer and outcome. Repeat on mobile data and on mainland China networks. Test sign-in expiry and low storage. Keep a separate field record until all tests pass.

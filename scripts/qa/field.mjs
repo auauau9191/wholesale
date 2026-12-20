@@ -1,5 +1,6 @@
 /** Only run against an empty, disposable loopback PostgreSQL cluster.
  * Test-only auth, uploads and static file server. Never imports hosted credentials. */
+import { restoreDrill } from "./field-restore.mjs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -24,7 +25,13 @@ assert.match(
   "Set FIELD_TEST_DB to a disposable loopback database",
 );
 const admin = new pg.Client(dbUrl);
-const people = { lin: randomUUID(), mei: randomUUID(), review: randomUUID(), unknown: randomUUID() };
+const people = {
+  lin: randomUUID(),
+  mei: randomUUID(),
+  review: randomUUID(),
+  review2: randomUUID(),
+  unknown: randomUUID(),
+};
 const sessions = new Map();
 let redemptions = 0;
 let passwordUpdates = 0;
@@ -264,6 +271,101 @@ async function invitation() {
   await ctx.close();
   console.log("PASS one-time invitation, mismatch, password retry, replay on signed-in device");
 }
+async function concurrentRegistration() {
+  // Use real Worker requests, independent documents, two operators' visibility
+  // scopes and two reviewer sessions. Neither reviewer can assume their hint
+  // is still current after another review completes.
+  async function submit(legal, registration) {
+    const v = newVisit();
+    Object.assign(v.body.company, {
+      legal,
+      registration,
+      site: "Factory",
+      categories: "Kitchen",
+      consent: "Test",
+    });
+    Object.assign(v.body.products[0], {
+      name: "Jug",
+      category: "Kitchen",
+      moq: "100",
+      price: "USD 2",
+      model: "F-1",
+    });
+    const bytes = Buffer.from("synthetic licence " + v.id);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const f = { id: randomUUID(), bytes: bytes.length, digest };
+    assert.equal((await call("lin", "files", f)).status, 200);
+    const put = await fetch(url + "/api/files/" + f.id + "/0", {
+      method: "PUT",
+      body: bytes,
+      headers: { authorization: "Bearer " + session("lin").access_token, "x-part-sha": digest },
+    });
+    assert.equal(put.status, 200);
+    v.body.files.push({ ...f, kind: "registration", name: "test.pdf", product: null, revision: "" });
+    const write = await call("lin", "visits/" + v.id, {
+      version: 0,
+      body: v.body,
+      requestId: randomUUID(),
+      action: "submit",
+    });
+    assert.equal(write.status, 200);
+    return { v, f };
+  }
+  const a = await submit("Sample Factory", "CN-002");
+  const b = await submit("ＳＡＭＰＬＥ  Factory", "cn 002");
+  const tickets = [a, b];
+  const actors = ["review", "review2"];
+  const decide = (i, decision) =>
+    call(actors[i], "visits/" + tickets[i].v.id, {
+      action: "accept",
+      version: 1,
+      requestId: randomUUID(),
+      receipts: [tickets[i].f.digest],
+      supplierDecision: decision,
+    });
+  const read = async (actor, ticket) => {
+    const res = await call(actor, "files/" + ticket.f.id + "/0");
+    assert.equal(res.status, 200);
+    await res.arrayBuffer();
+  };
+  for (const [i, ticket] of tickets.entries()) {
+    assert.equal((await visits(actors[i])).find((v) => v.id === ticket.v.id).match, "new");
+    await read(actors[i], ticket);
+  }
+  const results = await Promise.all([decide(0, "new"), decide(1, "new")]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  const loser = results.findIndex((r) => r.status === 409);
+  assert.equal((await results[loser].json()).error, "identity");
+  const pending = (await visits(actors[loser])).find((v) => v.id === tickets[loser].v.id);
+  assert.equal(pending.version, 1);
+  assert.match(pending.match, /^S-[0-9]+$/);
+  assert.equal((await decide(loser, "S-999999")).status, 409);
+  assert.equal((await decide(loser, pending.match)).status, 200);
+  const { visits: all, overview } = await (await call("review", "visits")).json();
+  assert.equal(all.filter((v) => v.supplier === pending.match).length, 2);
+  assert.equal(overview.progress.suppliers, 2);
+  assert.equal(overview.progress.products, 4);
+  assert.equal(overview.progress.repeated, 1);
+  const scoped = await (await call("mei", "visits")).json();
+  assert.equal(scoped.visits.length, 1);
+  assert.equal(scoped.overview.progress.suppliers, 1);
+  assert.equal((await call("mei", "files/" + a.f.id + "/0")).status, 404);
+  for (const [name, number] of [
+    ["Another factory", "CN002"],
+    ["Sample Factory", "CN333"],
+  ]) {
+    tickets[0] = await submit(name, number);
+    const check = (await visits("review")).find((v) => v.id === tickets[0].v.id);
+    assert.equal(check.match, "conflict");
+    await read("review", tickets[0]);
+    assert.equal((await decide(0, "new")).status, 409);
+    assert.equal((await decide(0, pending.match)).status, 409);
+  }
+  assert.equal((await admin.query("select * from field.suppliers")).rowCount, 2);
+  console.log(
+    "PASS concurrent supplier reviews, explicit relinking, identity mismatches and scoped launch totals",
+  );
+}
 async function scenario() {
   assert.equal((await call(null, "visits")).status, 401);
   assert.equal((await call("unknown", "visits")).status, 403);
@@ -271,7 +373,9 @@ async function scenario() {
     (await worker.fetch(new Request(url + "/api/config"), { ...env, FIELD_MODE: "production" })).status,
     503,
   );
+  await admin.query("update field.staff set active=false where role='reviewer'");
   const lin = await signIn("lin");
+  await wait(lin, "No reviewer assigned");
   const ctx = lin.context();
   // Playwright WebKit's offline switch also fails FileReader on in-memory blobs.
   // Drop all HTTP requests at the loopback server during capture and reopen on WebKit.
@@ -280,6 +384,7 @@ async function scenario() {
   await button(lin, "New visit");
   for (const [name, value] of Object.entries({
     legal: "Pearl River Test Works",
+    registration: "CN-TEST001",
     site: "Test showroom",
     categories: "Kitchen, Catering",
     consent: "Rehearsal only",
@@ -293,6 +398,7 @@ async function scenario() {
     if (i) await button(lin, "Add product");
     for (const [key, value] of Object.entries({
       name: "Pitcher " + i,
+      model: "PR-" + i,
       category: i ? "Kitchen" : "Catering",
       price: "USD 4.20",
       moq: "100",
@@ -327,6 +433,7 @@ async function scenario() {
   await attach(lin, "DJI-test.mov", clip);
   await checkView(lin, "files");
   await tab(lin, "Review");
+  assert.equal(await lin.getByRole("button", { name: "Submit for review" }).isDisabled(), true);
   await button(lin, "Sync draft");
   await wait(lin, "Queued");
   interrupt = true;
@@ -376,11 +483,18 @@ async function scenario() {
   assert.equal(new Set(Object.values(first.numbers)).size, 3);
   assert.equal(first.body.products.length, 3);
   assert.equal(first.body.files[2].digest, createHash("sha256").update(clip).digest("hex"));
-  assert.equal((await visits("review")).length, 0);
-  assert.equal((await call("review", "files/" + first.body.files[0].id + "/0")).status, 404);
+  assert.equal((await call("review", "visits")).status, 403);
   const path = "visits/" + first.id;
   const attempt = (version, action, extra) => ({ version, action, requestId: randomUUID(), ...extra });
   assert.equal((await call("lin", path, attempt(1, "accept"))).status, 403);
+  const blocked = await call("lin", path, attempt(1, "submit", { body: first.body }));
+  assert.equal(blocked.status, 409);
+  assert.equal((await blocked.json()).error, "reviewer");
+  assert.equal((await visits("lin"))[0].version, 1);
+  await admin.query("update field.staff set active=true where role='reviewer'");
+  assert.equal((await visits("review")).length, 0);
+  assert.equal((await call("review", "files/" + first.body.files[0].id + "/0")).status, 404);
+  console.log("PASS missing reviewer blocks submission without locking the draft");
   const other = newVisit();
   other.body.products[0].tag = first.body.products[0].tag;
   assert.equal(
@@ -461,16 +575,43 @@ async function scenario() {
     await review.locator("a[download]").nth(i).waitFor();
   }
   await tab(review, "Review");
+  await wait(review, "Create a new supplier");
+  const approval = review.getByRole("button", { name: "Accept privately" });
+  assert.equal(await approval.isDisabled(), true);
+  const [resubmitted] = await visits("review");
+  const unconfirmed = await call(
+    "review",
+    path,
+    attempt(resubmitted.version, "accept", {
+      receipts: resubmitted.body.files.map((f) => f.digest),
+    }),
+  );
+  assert.equal((await unconfirmed.json()).error, "identity");
+  await review.getByRole("checkbox").check();
   await checkView(review, "review");
   await button(review, "Accept privately");
   await wait(review, "Accepted privately");
   const [final] = await visits("review");
   assert.equal(final.status, "accepted");
+  assert.match(final.supplier, /^S-[0-9]+$/);
+  const overview = (await (await call("lin", "visits")).json()).overview;
+  assert.equal(overview.progress.products, 3);
+  assert.equal(overview.progress.suppliers, 1);
+  assert.equal(overview.progress.covered, 0);
+  await button(review, "Visits");
+  await review.locator(".coverage summary").click();
+  await wait(review, "2 products");
+  await checkView(review, "progress");
+  await button(review, "Türkçe");
+  await checkView(review, "progress-tr");
+  await button(review, "English");
+  await openVisit(review);
   assert.deepEqual(
     final.history.map((h) => h.action),
     ["save", "save", "submit", "return", "submit", "accept"],
   );
   assert.equal((await call("lin", path, attempt(final.version, "save", { body: final.body }))).status, 409);
+  await concurrentRegistration();
   const remaining =
     64 * 1024 ** 2 - Number((await admin.query("select reserved from field.media_budget")).rows[0].reserved);
   const allocate = (actor) =>
@@ -506,11 +647,11 @@ try {
     await admin.query(readFileSync(root + f, "utf8"));
   }
   await admin.query("alter role lotwise_field_worker login");
-  for (const name of ["lin", "mei", "review"])
+  for (const name of ["lin", "mei", "review", "review2"])
     await admin.query("insert into field.staff(id,code,role) values($1,$2,$3)", [
       people[name],
       name.toUpperCase(),
-      name === "review" ? "reviewer" : "operator",
+      name.startsWith("review") ? "reviewer" : "operator",
     ]);
   await admin.query("commit");
   try {
@@ -525,6 +666,7 @@ try {
       : await chromium.launch();
     await invitation();
     await scenario();
+    if (process.argv.includes("--restore")) await restoreDrill(admin, dbUrl);
   } catch (e) {
     if (active && !active.isClosed()) console.error((await active.locator("body").innerText()).slice(0, 550));
     throw e;

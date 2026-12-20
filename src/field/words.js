@@ -37,6 +37,14 @@ export const errors = {
     "Check required fields, dates, whole numbers and tag format.",
     "Zorunlu alanları, tarihleri, tam sayıları ve etiketleri kontrol edin.",
   ],
+  reviewer: [
+    "No independent reviewer is available. Your draft is editable. Use Sync draft.",
+    "Bağımsız incelemeci yok. Taslağınızı düzenleyebilir ve eşitleyebilirsiniz.",
+  ],
+  identity: [
+    "Supplier details need another check. Refresh the visit and check the registration document.",
+    "Tedarikçi bilgilerini tekrar kontrol edin. Ziyareti yenileyip kayıt belgesini inceleyin.",
+  ],
   partner: ["Enter another active operator’s code.", "Başka bir aktif görevlinin kodunu girin."],
   duplicate: ["This file is already attached.", "Dosya zaten eklendi."],
   storage: [

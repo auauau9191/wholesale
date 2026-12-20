@@ -1,3 +1,4 @@
+import { register } from "./register.js";
 import { z } from "zod";
 import { companyFields, productFields, complete, PART, kinds } from "../src/field/model.js";
 import { check, descriptor, reply, digest } from "./media.js";
@@ -46,6 +47,10 @@ const change = z.strictObject({
   note: z.string().trim().max(2000).default(""),
   rejected: z.uuid().optional(),
   receipts: z.array(digest).max(200).optional(),
+  supplierDecision: z
+    .string()
+    .regex(/^(new|S-[1-9][0-9]*)$/)
+    .optional(),
 });
 
 async function linkEvidence(db, actor, id, body) {
@@ -188,6 +193,18 @@ export async function visitRequest(db, staff, id, payload) {
       await labels(db, id, body.products);
       await linkEvidence(db, staff.id, id, body);
     }
+    // A previous operator cannot become this visit's independent reviewer.
+    // Recheck on the server even for offline requests from an older client.
+    if (c.action !== "save") {
+      const eligible = await db.query(
+        "select 1 from field.staff s where s.active and s.role='reviewer' " +
+          "and ($2::uuid is null or s.id=$2) and s.id<>$3 and s.id is distinct from $4 " +
+          "and not exists(select 1 from field.events e where e.visit=$1 and e.action in ('save','submit') " +
+          "and (e.actor=s.id or e.snapshot->>'partner'=s.code)) limit 1",
+        [id, review ? staff.id : null, v.owner, partner],
+      );
+      check(eligible.rowCount, review ? 403 : 409, review ? "denied" : "reviewer");
+    }
     const status = { save: "draft", submit: "submitted", accept: "accepted", return: "returned" }[c.action];
     const version = v.version + 1;
     await db.query(
@@ -200,6 +217,7 @@ export async function visitRequest(db, staff, id, payload) {
       "insert into field.events(visit,version,request_id,actor,action,note,snapshot,rejected_digest) values($1,$2,$3,$4,$5,$6,$7,$8)",
       [id, version, c.requestId, staff.id, c.action, note, body, rejected?.digest],
     );
+    if (c.action === "accept") await register(db, v, c.supplierDecision);
     await db.query("commit");
     return reply({ version });
   } catch (err) {

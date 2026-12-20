@@ -34,6 +34,7 @@ export const companyFields = {
 };
 export const productFields = {
   name: ["Product name", "Ürün adı"],
+  model: ["Supplier model code (SKU)", "Tedarikçi model kodu (SKU)"],
   category: ["Category", "Kategori"],
   tag: ["Physical sample tag", "Fiziksel numune etiketi"],
   variant: ["Variant and revision", "Varyant ve sürüm"],

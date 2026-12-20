@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Plus, RefreshCw, ChevronRight, WifiOff, Tag } from "lucide-react";
 import { newVisit } from "./model.js";
 import { errors, statuses } from "./words.js";
+import Progress from "./Progress.jsx";
 import Editor from "./Editor.jsx";
 import * as api from "../services/field/api.js";
 import * as local from "../services/field/storage.js";
@@ -19,6 +20,7 @@ export default function App() {
   const t = (en, tr) => (lang === "tr" ? tr : en);
   const [online, network] = useState(navigator.onLine);
   const [ready, installed] = useState(false);
+  const [overview, setOverview] = useState(null);
   const [staff, user] = useState(null);
   const [invite, setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get("invite"));
   const [rows, setRows] = useState([]);
@@ -83,6 +85,7 @@ export default function App() {
       fail(code);
       if (code === "session" || code === "denied") {
         release();
+        setOverview(null);
         user(null);
         setRows([]);
         remote([]);
@@ -97,7 +100,10 @@ export default function App() {
     }
   }
   async function refresh(identity, records) {
-    const data = records ?? (await api.list()).visits;
+    const response = records ?? (await api.list());
+    if (response.staff.id !== identity.id) throw new Error("session");
+    setOverview(response.overview);
+    const data = response.visits;
     const previous = await local.listDrafts(identity.id);
     const drafts = previous.filter((r) => r.dirty);
     remote(data);
@@ -119,15 +125,20 @@ export default function App() {
       // A lost response or a failed refresh keeps the same request ID for retry.
       const data = await api.list();
       await local.forget(identity.id, draft.id);
-      await refresh(identity, data.visits);
+      await refresh(identity, data);
       stored("");
       release();
     } catch (e) {
       if (
         identity.role === "reviewer" &&
-        ["invalid", "replace", "integrity", "conflict"].includes(e.message)
+        ["invalid", "replace", "integrity", "conflict", "identity"].includes(e.message)
       ) {
         await local.forget(identity.id, draft.id);
+        await refresh(identity);
+      } else if (e.message === "reviewer") {
+        const copy = { ...draft, pending: undefined, dirty: true };
+        await local.save(identity.id, copy);
+        update(copy);
         await refresh(identity);
       } else if (e.message === "conflict") await refresh(identity);
       throw e;
@@ -144,7 +155,7 @@ export default function App() {
     const data = await api.login(email, password, ticket);
     setInvite(null);
     user(data.staff);
-    const drafts = await refresh(data.staff, data.visits);
+    const drafts = await refresh(data.staff, data);
     for (const draft of drafts) if (draft.pending) await send(data.staff, draft);
   }
   useEffect(() => {
@@ -175,7 +186,7 @@ export default function App() {
       run(async () => {
         const data = await api.login();
         if (data.staff.id !== staff.id) throw new Error("session");
-        const drafts = await refresh(staff, data.visits);
+        const drafts = await refresh(staff, data);
         for (const draft of drafts) if (draft.pending) await send(staff, draft);
       });
     }
@@ -346,6 +357,7 @@ export default function App() {
         ) : v ? (
           <Editor
             key={v.id}
+            overview={overview}
             {...{ staff, t, upload, links, queue, busy, resolve, edit }}
             visit={v}
             remote={prev}
@@ -409,6 +421,7 @@ export default function App() {
                 )}
               </div>
             </div>
+            <Progress t={t} overview={overview} online={online} reviewer={staff.role === "reviewer"} />
             {busy && <div className="loading" aria-busy="true" />}
             {!rows.length && !busy && (
               <p className="empty">{t("No visits here yet.", "Henüz ziyaret yok.")}</p>
@@ -416,7 +429,10 @@ export default function App() {
             {rows.map((r) => (
               <button key={r.id} className="entry" onClick={() => navigate(r.id)} disabled={busy}>
                 <span>
-                  <strong>{r.body.company.legal || t("Unnamed visit", "İsimsiz ziyaret")}</strong>
+                  <strong>
+                    {r.supplier && r.supplier + " · "}
+                    {r.body.company.legal || t("Unnamed visit", "İsimsiz ziyaret")}
+                  </strong>
                   <small>
                     {r.body.date} · {r.body.products.length} {t("products", "ürün")} · {r.body.files.length}{" "}
                     {t("files", "dosya")}

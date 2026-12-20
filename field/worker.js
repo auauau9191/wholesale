@@ -1,3 +1,4 @@
+import { progress, reviewHints } from "./register.js";
 import pg from "pg";
 import { z } from "zod";
 import { fileRequest, canRead, check, parse, reply } from "./media.js";
@@ -76,18 +77,25 @@ async function handler(request, env) {
       const visits = (
         await db.query(
           "select v.id, v.version, v.status, v.body, s.code as owner, v.updated_at," +
-            " v.candidate_number as candidate, (select json_object_agg(u.product,u.product_number::text)" +
+            " ('S-' || sv.supplier_number::text) as supplier, v.candidate_number as candidate, (select json_object_agg(u.product,u.product_number::text)" +
             " from field.units u where u.visit=v.id) as numbers," +
             " (select json_agg(json_build_object('version',e.version,'actor',a.code,'action',e.action," +
             " 'at',e.recorded_at,'note',e.note) order by e.version) from field.events e" +
             " join field.staff a on a.id=e.actor where e.visit=v.id) as history" +
-            " from field.visits v join field.staff s on s.id=v.owner where " +
+            " from field.visits v join field.staff s on s.id=v.owner " +
+            " left join field.supplier_visits sv on sv.visit=v.id where " +
             canRead +
             " order by v.updated_at desc",
           [id, staff.role],
         )
       ).rows;
-      return reply({ staff, visits });
+      if (staff.role === "reviewer") await reviewHints(db, visits);
+      const {
+        rows: [state],
+      } = await db.query(
+        "select reserved::int,exists(select 1 from field.staff where active and role='reviewer') as reviewer from field.media_budget where singleton",
+      );
+      return reply({ staff, visits, overview: { ...state, progress: progress(visits) } });
     }
     const match = path.match(/^\/api\/visits\/([\da-f-]+)$/);
     if (match && request.method === "POST") {
