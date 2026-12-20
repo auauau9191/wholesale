@@ -28,18 +28,34 @@ const receive = z
   })
   .refine((x) => x.ready + x.samples + x.master > 0);
 const order = z.strictObject({
-  action: z.enum(["cancel", "confirm", "ship", "return", "restock", "quarantine"]),
+  action: z.enum(["cancel", "confirm", "ship"]),
   order: code,
-  note: label.optional(),
 });
 const command = z.strictObject({
   requestId: z.uuid(),
   data: z.union([
     receive,
     order,
+    z.strictObject({
+      action: z.enum(["return", "restock", "quarantine"]),
+      order: code,
+      qty: z.int().min(1).max(1000000),
+      version: z.int().min(0),
+      note: label,
+    }),
+    z.strictObject({
+      action: z.enum(["partial", "transfer", "damage"]),
+      batch: code,
+      spec,
+      child: code,
+      qty: z.int().min(1).max(1000000),
+      hub,
+      note: label,
+    }),
+    z.strictObject({ action: z.literal("replaceMaster"), batch: code, barcode, note: label }),
     z.strictObject({ action: z.literal("relabel"), batch: code, barcode, note: label }),
     z.strictObject({ action: z.literal("cost"), batch: code, costs: costFields }),
-    z.strictObject({ action: z.literal("arrive"), batch: code }),
+    z.strictObject({ action: z.literal("arrive"), batch: code, expected: z.int().min(0).max(1000000) }),
     z.strictObject({ action: z.enum(["pass", "block"]), batch: code, note: label }),
     z.strictObject({
       action: z.literal("hold"),
@@ -57,7 +73,7 @@ const one = async (db, sql, values = []) => (await db.query(sql, values)).rows[0
 const inScope = (scope, hub) => scope === "ALL" || scope === hub;
 const lock = (db, key) => db.query("select pg_advisory_xact_lock(hashtextextended($1,0))", [key]);
 
-async function board(db, scope) {
+async function board(db, scope, staff) {
   const specs = (
     await db.query(
       "select ref,product_code,supplier_code,name,variant,revision from warehouse.approved_specs order by name,variant,revision",
@@ -80,13 +96,14 @@ async function board(db, scope) {
   const codes = batches.map((b) => b.code);
   const units = (
     await db.query(
-      "select tag,batch,kind,right_ref,dispatched_at from warehouse.units where batch=any($1) order by tag",
+      "select tag,batch,kind,right_ref,dispatched_at,replaced_by from warehouse.units where batch=any($1) order by tag",
       [codes],
     )
   ).rows;
   const orders = (
     await db.query(
-      `select o.ref,o.buyer,o.batch,o.qty,o.amount::text,o.expires_at,
+      `select o.ref,o.buyer,o.batch,o.qty,o.amount::text,o.expires_at,o.inspection_qty,o.restocked_qty,o.quarantined_qty,o.inspection_version,
+   case when o.state='shipped' then o.qty-o.restocked_qty-o.quarantined_qty else o.inspection_qty end as inspection_limit,
    case when o.state='held' and o.expires_at<=statement_timestamp() then 'expired' else o.state end as state,
    r.event_ref is not null and r.verified_at<=statement_timestamp() as paid
    from warehouse.orders o left join warehouse.receipts r on r.order_ref=o.ref
@@ -98,7 +115,13 @@ async function board(db, scope) {
     await db.query(
       `select e.batch,e.command->>'action' as action,e.command->>'note' as note,
    e.recorded_at, s.code as actor,e.result from warehouse.events e join field.staff s on s.id=e.actor
-   where e.batch=any($1) order by e.recorded_at desc`,
+   where e.batch=any($1)
+   union all
+   select b.code,e.command->>'action',e.command->>'note',e.recorded_at,s.code,e.result
+   from warehouse.events e join field.staff s on e.actor=s.id
+   join warehouse.batches b on b.code=coalesce(e.result->>'child',e.result->>'previousBatch')
+   where b.code=any($1) and e.command->>'action' in ('transfer','damage','partial','replaceMaster')
+   order by recorded_at desc`,
       [codes],
     )
   ).rows;
@@ -111,9 +134,10 @@ async function board(db, scope) {
     if (position) {
       position.available += b.available;
       position.free += b.free;
-      if (b.stage === "transit") position.incomingReady += b.ready;
+      if (b.stage === "transit") position.incomingReady += b.incoming;
     }
-    b.investment = investment(b);
+    b.investment = b.purchase_batch ? null : investment(b);
+    b.transfer_hub = b.hub === "BNE" ? "SYD" : "BNE";
     b.units = [];
     b.orders = [];
     b.history = [];
@@ -121,7 +145,22 @@ async function board(db, scope) {
   }
   for (const [group, rows] of Object.entries({ units, orders, history }))
     for (const row of rows) index.get(row.batch)[group].push(row);
-  return { scope, specs: [...inventory.values()], batches, portfolio: portfolio(batches) };
+  for (const b of batches) {
+    b.can_replace_master =
+      staff.role === "reviewer" &&
+      b.eligible &&
+      b.stage === "qc" &&
+      b.master === 1 &&
+      b.ready === 0 &&
+      b.samples === 0 &&
+      b.history.every((h) => h.actor !== staff.code || !["plan", "arrive"].includes(h.action));
+  }
+  return {
+    scope,
+    specs: [...inventory.values()],
+    batches,
+    portfolio: portfolio(batches.filter((b) => !b.purchase_batch)),
+  };
 }
 
 async function findBatch(db, scope, code) {
@@ -137,7 +176,81 @@ async function checkSpec(db, ref) {
   check(await one(db, "select 1 from warehouse.approved_specs where ref=$1", [ref]), 409, "spec");
 }
 
-async function batchAction(db, scope, c) {
+// Serialize receipts, damage and transfers on the very same row as holds.
+// The source actor can send to the other hub, but cannot receive on its behalf.
+async function splitBatch(db, b, c) {
+  const p = await one(db, "select available,partial_limit from warehouse.positions where code=$1", [b.code]);
+  const transfer = c.action === "transfer";
+  check(c.spec === b.spec, 409, "spec");
+  check(transfer ? c.hub !== b.hub : c.hub === b.hub, 409, "warehouse");
+  check(c.qty <= (c.action === "partial" ? p.partial_limit : p.available), 409, "stock");
+  const stage = transfer ? "transit" : "qc";
+  await db.query(
+    `insert into warehouse.batches
+    (code,hub,spec,shipment,origin,master,samples,ready,costs,stage,arrived_at,source_batch,purchase_batch,movement,movement_note)
+    values($1,$2,$3,$4,$5,0,0,$6,'{}',$7,case when $7='qc' then clock_timestamp() end,$8,$9,$10,$11)`,
+    [
+      c.child,
+      c.hub,
+      b.spec,
+      b.shipment,
+      transfer ? b.hub : b.origin,
+      c.qty,
+      stage,
+      b.code,
+      b.purchase_batch || b.code,
+      c.action,
+      c.note,
+    ],
+  );
+  return { batch: b.code, child: c.child, qty: c.qty, hub: c.hub, stage };
+}
+
+// Require a second person, a master-only receipt and an exact current barcode.
+// An ordinary QC pass is never enough to supersede an existing master.
+async function replaceMaster(db, staff, b, c) {
+  check(staff.role === "reviewer", 403, "reviewer");
+  check(b.stage === "qc" && b.master === 1 && !b.ready && !b.samples, 409, "master");
+  const prepared = await one(
+    db,
+    `select 1 from warehouse.events where actor=$1 and batch=$2
+    and command->>'action' in ('plan','arrive')`,
+    [staff.id, b.code],
+  );
+  check(!prepared, 403, "reviewer");
+  await checkSpec(db, b.spec);
+  await lock(db, "master:" + b.spec);
+  const old = await one(
+    db,
+    `select l.tag,l.batch from warehouse.labels l join warehouse.units u on l.tag=u.tag
+    join warehouse.batches src on src.code=l.batch where l.barcode=$1 and l.retired_at is null
+    and src.hub=$2 and u.spec=$3 and u.kind='master' and u.replaced_by is null for update of l`,
+    [c.barcode, b.hub, b.spec],
+  );
+  check(old, 409, "barcode");
+  const tag = b.code + "-M";
+  await db.query("update warehouse.labels set retired_at=clock_timestamp() where barcode=$1", [c.barcode]);
+  await db.query("update warehouse.units set replaced_by=$1 where tag=$2", [tag, old.tag]);
+  await db.query("insert into warehouse.units(tag,batch,spec,kind) values($1,$2,$3,'master')", [
+    tag,
+    b.code,
+    b.spec,
+  ]);
+  await db.query("update warehouse.batches set stage='passed' where code=$1", [b.code]);
+  const current = await one(db, "select barcode from warehouse.labels where tag=$1 and retired_at is null", [
+    tag,
+  ]);
+  return {
+    batch: b.code,
+    tag,
+    previousBatch: old.batch,
+    previousTag: old.tag,
+    previous: c.barcode,
+    barcode: current.barcode,
+    stage: "passed",
+  };
+}
+async function batchAction(db, scope, c, staff) {
   if (c.action === "plan") {
     check(inScope(scope, c.hub), 403, "warehouse");
     await checkSpec(db, c.spec);
@@ -149,8 +262,11 @@ async function batchAction(db, scope, c) {
     return { batch: c.batch, stage: "transit" };
   }
   const b = await findBatch(db, scope, c.batch);
+  if (["partial", "transfer", "damage"].includes(c.action)) return splitBatch(db, b, c);
+  if (c.action === "replaceMaster") return replaceMaster(db, staff, b, c);
   if (c.action === "relabel") return replaceLabel(db, b, c);
   if (c.action === "cost") {
+    check(!b.purchase_batch, 409, "cost");
     // Never re-price an existing hold. Complete missing fields only.
     check(
       Object.keys(b.costs).every((k) => b.costs[k] === null || c.costs[k] === b.costs[k]),
@@ -162,6 +278,8 @@ async function batchAction(db, scope, c) {
   }
   if (c.action === "arrive") {
     check(b.stage === "transit", 409, "stage");
+    const remaining = await one(db, "select incoming from warehouse.positions where code=$1", [b.code]);
+    check(remaining.incoming === c.expected, 409, "stage");
     await db.query("update warehouse.batches set stage='qc',arrived_at=clock_timestamp() where code=$1", [
       b.code,
     ]);
@@ -171,14 +289,14 @@ async function batchAction(db, scope, c) {
     check(c.spec === b.spec, 409, "spec");
     // The batch lock was acquired in the previous statement. Read a fresh
     // snapshot after contenders commit, including any newly expired holds.
-    const p = await one(db, "select available from warehouse.positions where code=$1", [b.code]);
+    const p = await one(db, "select available,costs from warehouse.positions where code=$1", [b.code]);
     check(p.available >= c.qty, 409, "stock");
-    check(b.costs.wholesale > 0, 409, "cost");
+    check(p.costs.wholesale > 0, 409, "cost");
     const r = await one(
       db,
       `insert into warehouse.orders(ref,batch,buyer,qty,amount,expires_at)
        values($1,$2,$3,$4,$5,clock_timestamp()+interval '15 minutes') returning expires_at`,
-      [c.order, b.code, c.buyer, c.qty, c.qty * b.costs.wholesale],
+      [c.order, b.code, c.buyer, c.qty, c.qty * p.costs.wholesale],
     );
     return { batch: b.code, order: c.order, state: "held", qty: c.qty, expires: r.expires_at };
   }
@@ -186,7 +304,11 @@ async function batchAction(db, scope, c) {
   if (c.action === "pass") {
     await checkSpec(db, b.spec);
     await lock(db, "master:" + b.spec);
-    const master = await one(db, "select tag from warehouse.units where spec=$1 and kind='master'", [b.spec]);
+    const master = await one(
+      db,
+      "select tag from warehouse.units where spec=$1 and kind='master' and replaced_by is null",
+      [b.spec],
+    );
     check(b.master ? !master : !!master, 409, "master");
     if (b.master)
       await db.query("insert into warehouse.units(tag,batch,spec,kind) values($1,$2,$3,'master')", [
@@ -225,17 +347,35 @@ async function orderAction(db, scope, c) {
     check(o.state === "held" && !o.payment && !o.expired, 409, "stage");
     state = "cancelled";
   } else {
-    const [from, to] = {
-      ship: ["confirmed", "shipped"],
-      return: ["shipped", "return_qc"],
-      restock: ["return_qc", "restocked"],
-      quarantine: ["return_qc", "quarantined"],
-    }[c.action];
-    check(o.state === from, 409, "stage");
-    if (c.action !== "ship") check(c.note, 400, "note");
-    state = to;
+    if (c.action === "ship") {
+      check(o.state === "confirmed", 409, "stage");
+      state = "shipped";
+    } else {
+      check(c.version === o.inspection_version, 409, "stage");
+      const intake = c.action === "return";
+      check(o.state === (intake ? "shipped" : "return_qc"), 409, "stage");
+      const remaining = o.qty - o.restocked_qty - o.quarantined_qty;
+      check(c.qty <= (intake ? remaining : o.inspection_qty), 409, "stock");
+      if (c.action === "restock") await checkSpec(db, b.spec);
+      const pending = o.inspection_qty + (intake ? c.qty : -c.qty);
+      const released = o.restocked_qty + (c.action === "restock" ? c.qty : 0);
+      const blocked = o.quarantined_qty + (c.action === "quarantine" ? c.qty : 0);
+      state = pending
+        ? "return_qc"
+        : released + blocked < o.qty
+          ? "shipped"
+          : blocked
+            ? "quarantined"
+            : "restocked";
+      await db.query(
+        `update warehouse.orders set state=$1,inspection_qty=$2,restocked_qty=$3,
+         quarantined_qty=$4,inspection_version=inspection_version+1 where ref=$5`,
+        [state, pending, released, blocked, c.order],
+      );
+      return { batch: b.code, order: c.order, state, qty: c.qty, pending, released, blocked };
+    }
   }
-  if (["confirmed", "shipped", "restocked"].includes(state)) await checkSpec(db, b.spec);
+  if (["confirmed", "shipped"].includes(state)) await checkSpec(db, b.spec);
   await db.query("update warehouse.orders set state=$1 where ref=$2", [state, c.order]);
   return { batch: b.code, order: c.order, state, qty: o.qty, payment: o.payment };
 }
@@ -292,7 +432,7 @@ async function execute(db, staff, scope, { requestId, data: c }) {
     ? sampleAction(db, scope, c)
     : c.order && c.action !== "hold"
       ? orderAction(db, scope, c)
-      : batchAction(db, scope, c));
+      : batchAction(db, scope, c, staff));
   await db.query(
     "insert into warehouse.events(request_id,actor,batch,command,result) values($1,$2,$3,$4,$5)",
     [requestId, staff.id, result.batch, c, result],
@@ -312,7 +452,7 @@ export async function warehouse(db, staff, request, path) {
     const user = await one(db, "select hub from warehouse.access where staff=$1", [staff.id]);
     check(user, 403, "warehouse");
     const result = read
-      ? await board(db, user.hub)
+      ? await board(db, user.hub, staff)
       : lookup
         ? await labelLookup(db, user.hub, payload)
         : preview

@@ -19,6 +19,8 @@ node scripts/qa/field.mjs --wrangler
 
 The restore drill copies both schemas to a second local database in the same cluster, compares row digests and availability, and checks service permissions. The last run checks that the warehouse endpoint stays unavailable with the feature off. The warehouse runs include the field scenarios first, then an accepted synthetic supplier, signed and unsigned revisions, restricted staff, sample rights and verified receipt fixtures. The browser tests save screenshots and static snapshots of the synthetic screens under `qa-report/field/`. The test database is discarded after each run.
 
+For an optional independent print check after the Chromium run, use Python with PyMuPDF, Pillow and zxing-cpp. Run `python3 scripts/qa/warehouse-print.py` to verify page sizes and decode the PDFs at 203 and 300 dpi. It compares the bars with the printed numbers, checks a page break after 18 labels and matches the roll against A4. This verifies rendered files only.
+
 ## Isolation and access
 
 - The migrations live outside the field migration directory. Apply them in filename order after the accepted supplier register. The first creates a separate schema and a non-login role. The local runner explicitly grants this role to the temporary service login.
@@ -29,10 +31,28 @@ The restore drill copies both schemas to a second local database in the same clu
 ## Receiving and allocation
 
 1. Plan a shipment for one hub and an accepted product with a signed variant and revision. Record the origin, shipment reference, batch code, quantities and costs. Incoming quantities stay outside available stock.
-2. Receive the whole batch into QC. Record the outcome and a note. Blocked stock stays unavailable. Passing requires exactly one sealed reference per signed specification across both hubs, either received in this batch or already held. The first master gets a `-M` tag. Free samples get individual `-S001` style tags. The ready pool uses quantities.
+2. Receive the remaining shipment into QC, or split off an early delivery of saleable units. Record the outcome and a note. Blocked stock stays unavailable. Passing requires exactly one sealed reference per signed specification across both hubs, either received in this batch or already held. The first master gets a `-M` tag. Free samples get individual `-S001` style tags. The ready pool uses quantities.
 3. Claim a sample against an unexpired, pre-authorised buyer right. The right and one matching sample are linked atomically. Queensland and the Northern Territory prefer Brisbane. Other states and territories prefer Sydney. If necessary the other hub can fulfil the same variant and revision, subject to staff access. A master cannot be claimed or sent.
 4. Hold ready units from one batch at its entered wholesale price. The rehearsal assumes a 15-minute hold. Availability excludes active holds and committed orders exactly once. Cancellation or expiry frees the stock. A matching receipt for the buyer, order and amount is required to confirm. Confirmation after expiry or cancellation flags reconciliation and leaves stock alone.
-5. Dispatch a confirmed order. Returned quantities stay unavailable until a QC decision releases or quarantines the entire return. Receipt processing, dispatch and returns in this rehearsal are internal state changes only.
+5. Dispatch a confirmed order. Record the quantity actually returned. Inspect that quantity in one or more steps, recording a reason each time. Only the quantities that pass become available. Complete inspection before recording another return on the same order. A stale decision or retry cannot credit stock twice. These internal stock decisions do not move money or issue refunds.
+
+## Stock movements
+
+Every split creates a separately labelled batch with the same signed variant and revision. The original purchase keeps its opening investment and the new batch uses the original wholesale price. The new code must be unique. Both histories show the movement, and the note is visible to the receiving hub. Do not include customer details in transfer notes.
+
+| Action | Quantity and location | Release |
+| --- | --- | --- |
+| Partial receipt | Split saleable units from an incoming shipment at its original hub. Keep at least one saleable unit, all masters and all free samples for the final receipt. | Each portion needs QC. An early portion waits if its sealed reference is still in transit. |
+| Hub transfer | Move unreserved saleable units to the other hub. They immediately leave available stock at the source. | Destination staff record receipt and QC. A source-only operator cannot complete the destination steps. |
+| Damage quarantine | Move unreserved saleable units into a separate QC batch at the current hub. | A pass returns the inspected units to sale. A block keeps them unavailable. |
+
+Confirm the remaining delivery quantity after any partial receipt. If another operator changed it while the form was open, refresh the batch. New orders, transfers and damage holds share the same allocation lock.
+
+## Replacing a physical master
+
+Receive a new master-only batch for the same signed specification and hub. An authorised warehouse reviewer who neither planned nor received that batch inspects the replacement. In **Replace sealed master**, enter the previous master barcode, reason and inspection reference. A normal QC pass cannot replace an existing master.
+
+Approval retires the previous barcode, links both master tags permanently and creates a new label. Both records stay protected from dispatch. A different hub, a retired barcode, a sample barcode or self-review cannot approve a replacement. This is a proposed rehearsal control. The tests use a synthetic reviewer and assign no real accounts.
 
 ## Barcode labels and lookup
 
@@ -48,6 +68,12 @@ Open a batch and choose **Barcode labels**. Each batch has its own Code 128 C la
 All inputs use integer AUD cents on the server. Enter the purchase price for each non-empty pool. Enter the share of freight, duty, import GST, warehousing and other costs applicable to this batch exactly once. Enter zero for a known zero. A blank charge leaves the batch incomplete and excludes it from the known cash total. Missing costs can be completed, while a recorded price stays fixed.
 
 Opening cash includes master and free sample costs and all entered charges. Per-unit cash divides this sum by the saleable quantity. Estimated cash margin is the difference between projected wholesale revenue and opening cash divided by projected revenue. It assumes all ready units sell and makes no allowance for GST credits. Zero saleable units or missing wholesale prices leave margin unknown. Product and portfolio totals sum unrounded batch cash across the staff member’s authorised hubs. These figures describe the opening investment, independent of later stock movements.
+
+## Legacy stock review
+
+Run `npm run --silent warehouse:reconcile` to summarise the two demo SQL files. Append `-- --details` for a JSON review list. Each unit keeps its source namespace. Shared identifiers include both records, any conflicting fields and a separate signed-document check per source. The parser reads the generated inserts as text and rejects unexpected formats. It never executes SQL, connects to a hosted project, resolves a conflict automatically or releases inventory.
+
+A matching signed revision with no document is still incomplete. A document reference alone also needs human verification. Counts from these fixtures do not establish production balances.
 
 ## Before any rollout
 

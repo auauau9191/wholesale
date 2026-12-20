@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { reconcile } from "./warehouse-legacy.mjs";
 import { normaliseBarcode, spacedBarcode } from "../../warehouse/barcodes.js";
 import { estimate, investment, portfolio } from "../../warehouse/costs.js";
 
@@ -22,6 +23,20 @@ test("internal barcodes reject each single-digit error, pasted URLs, foreign pre
   ]) {
     assert.equal(normaliseBarcode(bad), null);
   }
+});
+
+test("legacy fixture review preserves both sides of each ID and grants no stock", () => {
+  const { summary, rows } = reconcile();
+  assert.deepEqual(
+    [summary.imported, summary.demo, summary.distinctIds, summary.shared],
+    [196, 196, 359, 33],
+  );
+  const d = summary.differences;
+  assert.deepEqual([d.revision, d.colour, d.hub_code, d.is_master], [25, 16, 1, 0]);
+  assert.deepEqual(summary.evidence.imported, { no_signed_revision: 188, missing_date_or_document: 8 });
+  assert.equal(new Set(rows.flatMap((r) => [r.demo?.key, r.imported?.key]).filter(Boolean)).size, 392);
+  assert.ok(rows.every((r) => r.disposition === "hold_for_review"));
+  assert.doesNotMatch(JSON.stringify(rows), /created_by|condition_notes|document_url|qc_checked_by/);
 });
 
 const input = {

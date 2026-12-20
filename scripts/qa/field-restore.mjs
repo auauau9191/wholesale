@@ -48,7 +48,7 @@ export async function restoreDrill(admin, source, stock = false) {
     assert.ok(before.supplier_visits.length && before.parts.length && before.events.length);
     const warehouse = stock && (await inventory(admin, "warehouse"));
     const positions =
-      "select code,eligible,available,held,committed,free,sealed from warehouse.positions order by code";
+      "select code,eligible,available,held,committed,free,sealed,incoming,moved,source_batch from warehouse.positions order by code";
     const balances = stock && (await admin.query(positions)).rows;
     if (stock)
       assert.ok(

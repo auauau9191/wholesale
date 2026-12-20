@@ -13,6 +13,7 @@
     "qa": "node scripts/qa/check.mjs",
     "marks": "python3 scripts/gen-marks.py",
     "build:field": "node scripts/build-field.mjs",
+    "warehouse:reconcile": "node scripts/qa/warehouse-legacy.mjs",
     "test:warehouse": "npm run build:field && node scripts/qa/field.mjs --wrangler --warehouse",
     "test:field": "npm run build:field && node scripts/qa/field.mjs"
   },

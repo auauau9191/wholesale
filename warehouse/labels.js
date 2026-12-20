@@ -50,7 +50,7 @@ export async function replaceLabel(db, batch, c) {
   check(old, 409, "barcode");
   if (old.tag) {
     const unit = await db.query(
-      "select tag from warehouse.units where tag=$1 and dispatched_at is null for update",
+      "select tag from warehouse.units where tag=$1 and dispatched_at is null and replaced_by is null for update",
       [old.tag],
     );
     check(unit.rowCount, 409, "sample");

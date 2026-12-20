@@ -34,10 +34,18 @@ const labels = {
   quarantine: ["Quarantine", "Karantinaya al"],
   claim: ["Claim free sample", "Numune ayır"],
   sendSample: ["Dispatch sample", "Numuneyi gönder"],
+  partial: ["Partial receipt", "Kısmi teslim alma"],
+  damage: ["Damage quarantine", "Hasar karantinası"],
+  transfer: ["Hub transfer", "Depolar arası sevk"],
+  replaceMaster: ["Sealed master replaced", "Mühürlü referans yenilendi"],
   relabel: ["Barcode replaced", "Barkod yenilendi"],
   cost: ["Costs updated", "Maliyetler güncellendi"],
 };
 const errors = {
+  reviewer: [
+    "A different authorised reviewer must inspect the new master.",
+    "Yeni referansı başka bir yetkili incelemeli.",
+  ],
   barcode: [
     "Label unavailable. Check the number, hub and whether a replacement was issued.",
     "Etiket bulunamadı. Numarayı, depoyu ve etiketin yenilenip yenilenmediğini kontrol edin.",
@@ -87,6 +95,8 @@ function Codes({ t, first }) {
 }
 function Order({ o, t, submit }) {
   const [reason, note] = useState("");
+  const [amount, quantity] = useState("");
+  const inspecting = o.inspection_limit > 0;
   const acts =
     o.paid && ["expired", "cancelled", "held"].includes(o.state)
       ? ["confirm"]
@@ -105,18 +115,53 @@ function Order({ o, t, submit }) {
         {o.qty} {t("units", "adet")} · {money(o.amount)}{" "}
         {o.state === "held" && " · " + t("Until ", "Bitiş ") + new Date(o.expires_at).toLocaleString()}
       </p>
-      {["shipped", "return_qc"].includes(o.state) && (
-        <label>
-          {t("Return or QC note", "İade veya kontrol notu")}
-          <input value={reason} maxLength={140} onChange={(e) => note(e.target.value)} />
-        </label>
+      {o.inspection_version > 0 && (
+        <p>
+          {t("Under inspection", "Kontrolde")} · {o.inspection_qty} / {t("Restocked", "Stoka dönen")} ·{" "}
+          {o.restocked_qty} / {t("Quarantined", "Karantinada")} · {o.quarantined_qty}
+        </p>
+      )}
+      {inspecting && (
+        <div className="grid">
+          <label>
+            {o.state === "shipped"
+              ? t("Units received back", "İade alınan adet")
+              : t("Units inspected", "Kontrol edilen adet")}{" "}
+            · 1–{o.inspection_limit}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={o.inspection_limit}
+              value={amount}
+              onChange={(e) => quantity(e.target.value)}
+            />
+          </label>
+          <label>
+            {t("Return or QC note", "İade veya kontrol notu")}
+            <input value={reason} maxLength={140} onChange={(e) => note(e.target.value)} />
+          </label>
+        </div>
       )}
       <div className="row">
         {acts.map((action) => (
           <button
             key={action}
+            disabled={
+              inspecting &&
+              (!reason.trim() ||
+                !Number.isInteger(Number(amount)) ||
+                Number(amount) < 1 ||
+                Number(amount) > o.inspection_limit)
+            }
             onClick={() =>
-              submit({ action, order: o.ref, ...(reason.trim() ? { note: reason.trim() } : {}) })
+              submit({
+                action,
+                order: o.ref,
+                ...(inspecting
+                  ? { note: reason.trim(), qty: Number(amount), version: o.inspection_version }
+                  : {}),
+              })
             }
           >
             {t(...labels[action])}
@@ -126,9 +171,64 @@ function Order({ o, t, submit }) {
     </div>
   );
 }
+function Movement({ b, t, submit, action }) {
+  const hub = action === "transfer" ? b.transfer_hub : b.hub;
+  const limit = action === "partial" ? b.partial_limit : b.available;
+  const hints = {
+    partial: [
+      "Receive saleable units only. Leave at least one for the final receipt with all samples and masters. The new batch goes into QC.",
+      "Yalnızca satış birimlerini alın. Tüm numunelerle birlikte son teslimata en az bir satış birimi bırakın. Yeni parti kontrole gider.",
+    ],
+    damage: [
+      "Remove these units from sale immediately and inspect them as a separate batch.",
+      "Bu birimleri hemen satıştan kaldırın ve ayrı bir parti olarak kontrol edin.",
+    ],
+    transfer: [
+      "Only send unreserved saleable units. The receiving hub must record arrival and pass QC before sale. Both hubs see the transfer note.",
+      "Yalnızca ayrılmamış satış birimlerini gönderin. Alıcı depo satıştan önce teslimatı kaydetmeli ve kontrolü onaylamalıdır. Sevk notu iki depoda da görünür.",
+    ],
+  };
+  return (
+    <details className="block">
+      <summary>
+        {t(...labels[action])} · {hub}
+      </summary>
+      <p>{t(...hints[action])}</p>
+      <form
+        onSubmit={(e) => {
+          const { child, qty, note } = formValues(e);
+          submit({ action, hub, child, qty: Number(qty), batch: b.code, spec: b.spec, note });
+        }}
+      >
+        <div className="grid">
+          <label>
+            {t("New batch code", "Yeni parti kodu")}
+            <input name="child" minLength="2" maxLength="32" required />
+          </label>
+          <label>
+            {t("Saleable units", "Satış birimleri")} · 1–{limit}
+            <input name="qty" type="number" inputMode="numeric" min={1} max={limit} required />
+          </label>
+        </div>
+        <label>
+          {action === "transfer"
+            ? t("Tracking reference and note", "Takip numarası ve not")
+            : t("Receipt or inspection note", "Teslimat veya kontrol notu")}
+          <input name="note" maxLength={140} required />
+        </label>
+        <button>
+          {action === "transfer"
+            ? t("Send to", "Gönder") + " · " + hub
+            : t("Separate into QC", "Kontrol için ayır")}
+        </button>
+      </form>
+    </details>
+  );
+}
 function Batch({ b, t, board, submit, execute, busy, print }) {
   const [note, setNote] = useState("");
-  const stage = (action) => submit({ batch: b.code, action, ...(action === "arrive" ? {} : { note }) });
+  const stage = (action) =>
+    submit({ batch: b.code, action, ...(action === "arrive" ? { expected: b.incoming } : { note }) });
   return (
     <>
       <p>
@@ -149,6 +249,25 @@ function Batch({ b, t, board, submit, execute, busy, print }) {
         {t("Planned", "Planlanan")} · {b.master} {t("master", "referans")} · {b.samples}{" "}
         {t("free samples", "ücretsiz numune")} · {b.ready} {t("saleable units", "satış birimi")}
       </p>
+      {b.movement && (
+        <p>
+          <strong>
+            {t(...labels[b.movement])} · {b.source_batch} → {b.code}
+          </strong>
+          <br />
+          {b.movement_note}
+        </p>
+      )}
+      {b.moved > 0 && (
+        <p>
+          {t("Units moved to other batches", "Başka partilere ayrılan birimler")} · {b.moved}
+        </p>
+      )}
+      {b.stage === "transit" && (
+        <p>
+          {t("Saleable units still in transit", "Hâlâ yolda olan satış birimleri")} · {b.incoming}
+        </p>
+      )}
       <div className="stats">
         {[
           [t("Sealed", "Mühürlü"), b.sealed],
@@ -169,9 +288,18 @@ function Batch({ b, t, board, submit, execute, busy, print }) {
             {t("Barcode labels", "Barkod etiketleri")}
           </button>
         </div>
+        {b.partial_limit > 0 && <Movement {...{ b, t, submit }} action="partial" />}
+        {b.available > 0 && (
+          <>
+            <Movement {...{ b, t, submit }} action="transfer" />
+            <Movement {...{ b, t, submit }} action="damage" />
+          </>
+        )}
         {b.stage === "transit" && (
           <button className="primary" onClick={() => stage("arrive")}>
-            {t(...labels.arrive)}
+            {b.moved
+              ? t("Receive remaining goods into QC", "Kalan ürünleri kontrole al")
+              : t(...labels.arrive)}
           </button>
         )}
         {b.stage === "qc" && (
@@ -194,6 +322,28 @@ function Batch({ b, t, board, submit, execute, busy, print }) {
             </div>
           </>
         )}
+        {b.can_replace_master && (
+          <details className="block">
+            <summary>{t("Replace sealed master", "Mühürlü referansı yenile")}</summary>
+            <p>
+              {t(
+                "Inspect this new master against the signed specification. This retires the previous master and its barcode at this hub. Both records are retained.",
+                "Yeni referansı imzalı şartnameye göre kontrol edin. Bu depodaki önceki referans ve barkodu devre dışı kalır. İki kayıt da korunur.",
+              )}
+            </p>
+            <form onSubmit={(e) => submit({ ...formValues(e), batch: b.code, action: "replaceMaster" })}>
+              <label>
+                {t("Current master barcode", "Mevcut referansın barkodu")}
+                <input required name="barcode" inputMode="numeric" autoComplete="off" maxLength="19" />
+              </label>
+              <label>
+                {t("Reason and inspection reference", "Gerekçe ve kontrol kaydı")}
+                <input name="note" required maxLength="140" />
+              </label>
+              <button>{t("Confirm master replacement", "Referans değişimini onayla")}</button>
+            </form>
+          </details>
+        )}
         {b.units.length > 0 && (
           <details className="block">
             <summary>
@@ -203,11 +353,13 @@ function Batch({ b, t, board, submit, execute, busy, print }) {
               <div className="between block" key={u.tag}>
                 <strong>{u.tag}</strong>
                 <span>
-                  {u.kind === "master"
-                    ? t("Sealed master · No dispatch", "Mühürlü referans · Gönderilemez")
-                    : u.dispatched_at
-                      ? t("Dispatched", "Gönderildi")
-                      : u.right_ref || t("Free sample", "Ücretsiz numune")}
+                  {u.replaced_by
+                    ? t("Retired · Replaced by ", "Devre dışı · Yeni referans ") + u.replaced_by
+                    : u.kind === "master"
+                      ? t("Sealed master · No dispatch", "Mühürlü referans · Gönderilemez")
+                      : u.dispatched_at
+                        ? t("Dispatched", "Gönderildi")
+                        : u.right_ref || t("Free sample", "Ücretsiz numune")}
                 </span>
                 {u.right_ref && !u.dispatched_at && (
                   <button onClick={() => submit({ action: "sendSample", tag: u.tag })}>
@@ -248,17 +400,25 @@ function Batch({ b, t, board, submit, execute, busy, print }) {
           <section>
             <h2>{t("Orders", "Siparişler")}</h2>
             {b.orders.map((o) => (
-              <Order key={o.ref + o.state} {...{ o, t, submit }} />
+              <Order key={o.ref + o.state + o.inspection_version} {...{ o, t, submit }} />
             ))}
           </section>
         )}
-        <details className="block">
-          <summary>
-            {t("Investment", "Yatırım")} · {money(b.investment.cash)}
-          </summary>
-          <Breakdown result={b.investment} t={t} />
-          {b.investment.missing.length > 0 && <Costs existing={b} {...{ t, board, execute, submit, busy }} />}
-        </details>
+        {!b.investment ? (
+          <p>
+            {t("Opening cost counted on batch", "İlk yatırımın sayıldığı parti")} · {b.purchase_batch}
+          </p>
+        ) : (
+          <details className="block">
+            <summary>
+              {t("Investment", "Yatırım")} · {money(b.investment.cash)}
+            </summary>
+            <Breakdown result={b.investment} t={t} />
+            {b.investment.missing.length > 0 && (
+              <Costs existing={b} {...{ t, board, execute, submit, busy }} />
+            )}
+          </details>
+        )}
         <details className="block">
           <summary>
             {t("Movement history", "Hareket geçmişi")} · {b.history.length}
@@ -273,7 +433,10 @@ function Batch({ b, t, board, submit, execute, busy, print }) {
                   new Date(h.recorded_at).toLocaleString(),
                   h.result.order,
                   h.result.tag,
+                  h.result.child,
+                  h.result.hub,
                   h.result.qty,
+                  h.result.previousTag,
                   h.result.previous,
                   h.result.barcode,
                   h.note,
@@ -484,6 +647,7 @@ export default function Warehouse({ t, online, back, expired }) {
       retry.current = null;
       show(next);
       if (data.action === "relabel") await loadSheet(result.batch, result.barcode);
+      else if (result.child && next.batches.some((x) => x.code === result.child)) open(result.child);
       else open(result.batch);
     });
   const b = board?.batches.find((x) => x.code === page);
