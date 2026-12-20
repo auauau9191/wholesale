@@ -1,5 +1,6 @@
 /** Only run against an empty, disposable loopback PostgreSQL cluster.
  * Test-only auth, uploads and static file server. Never imports hosted credentials. */
+import { fieldPrivacy } from "./privacy.mjs";
 import { expansionScenario } from "./expansion.mjs";
 import { pilotScenario } from "./pilot.mjs";
 import { warehouseScenario } from "./warehouse.mjs";
@@ -757,7 +758,10 @@ try {
     await once(server, "listening");
     url = "http://127.0.0.1:" + server.address().port;
     env.FIELD_SUPABASE_URL = url;
-    if (process.argv.includes("--wrangler")) await startWrangler();
+    if (process.argv.includes("--wrangler")) {
+      await startWrangler();
+      await fieldPrivacy(workerOrigin);
+    }
     browser = useWebKit
       ? await webkit.launch({ executablePath: webkit.executablePath() })
       : await chromium.launch();

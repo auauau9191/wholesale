@@ -39,6 +39,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:release
+      - name: Verify the tested revision, coverage and cleanup
+        run: npm run verify:release
       - name: Keep the run summary
         if: always()
         uses: actions/upload-artifact@v4

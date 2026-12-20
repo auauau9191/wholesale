@@ -10,6 +10,7 @@ Use a clean checkout on a single-user Linux machine or an isolated runner, as a 
 npm ci
 npx playwright install chromium
 npm run test:release
+npm run verify:release
 ```
 
 Run one copy at a time. The test servers use loopback ports 4216, 4217, 8834, 9231 and 9232. The database gets an ephemeral loopback port and local trust authentication for the duration of the run. Use a separate checkout if you already have environment files. Keep existing secrets in place.
@@ -18,7 +19,8 @@ The runner refuses local `.env` and `.dev.vars` files in the root and field dire
 
 | Command | Coverage |
 | --- | --- |
-| `npm run test:release` | All steps below, including lint and unit tests |
+| `npm run test:release` | Lint, unit tests, both builds and all field and member tests |
+| `npm run verify:release` | Validate the latest full run against this clean Git checkout, the saved browser reports and the screenshots |
 | `npm run test:release -- --field` | Lint, unit tests, field build, visit capture, warehouse, order pilot, expansion, PostgreSQL restore, simulated private R2 storage |
 | `npm run test:release -- --members` | Lint, unit tests, storefront build, scoped member and public reads, account linking, existing member pages, preview on and off |
 
@@ -27,6 +29,20 @@ Read `qa-report/release-all.json` for the full run. Subsets write `release-field
 Rendered public and member pages go through `scripts/qa/check.mjs` at seven widths from 360 to 2560 pixels. The checks include overflow, content visibility, links, console errors and axe at 390 and 1440. Review the images in `qa-report/gate-member-preview/` and `qa-report/gate-member-expansion/`. The replay uses captured HTML. Interactive checks run separately in Chromium against the local Worker. The disabled-preview suite uses the legacy entity fixtures. The signed-out homepage also runs with reduced motion both on and off to catch differences between the server and browser render.
 
 The isolated GitHub workflow targets review-ready pull requests into `main` or `site-rebuild` and supports manual dispatch. It requests read-only repository access. It keeps the summary for seven days. The older public-page quality workflow remains separate. Code and workflow pushes to `phase6/launch-hardening` also run the checks so the stacked draft can be tested in isolation. Documentation-only pushes to that branch are skipped. The job has no deployment step.
+
+## Verify a GitHub run
+
+Open **Actions → Isolated release checks** and match the run to the requested commit. For a pull request, the tested revision is the merge commit that GitHub checks out. Inspect the `synthetic` job, including the verification and upload steps. The `release-summary` artifact contains only `release-all.json`. The job summary lists the tested revision and coverage totals. Browser images and raw logs are excluded from the artifact.
+
+Verification checks the ten required stages in order, the Git revision, a clean tree and successful cluster cleanup. It checks both browser reports from this run, including the expected 16 page states, 112 nonempty screenshots, 32 accessibility scans and link counts. Missing or stale files, recorded failures and serious or critical accessibility findings fail the job. Other automated findings are counted for review. The report verifier runs on the same machine while the original browser files still exist. It cannot reconstruct those files from the downloaded summary.
+
+If a run fails, inspect the first failed step. A setup failure can occur before a report exists. Reproduce with the relevant subset, then rerun both commands on the clean candidate. Keep the last deployed version in place until the new candidate passes and the operational checks below are complete.
+
+## Privacy boundaries
+
+The storefront keeps member, team, sign-in and recovery routes and server functions private and out of search results. The signed-out root and join pages retain ordinary indexing on a normal build. Enabling the member preview also marks those pages as private. The public sign-in configuration retains its short cache for anonymous requests. Crawling directives supplement access checks.
+
+The field Worker applies private response headers to API results, including errors. The field build also produces `_headers` for the static shell. Its contents contribute to the offline build version. The service worker precaches only shell assets, excluding API responses and the deployment metadata itself. Direct tests use local Wrangler for both the shell and API responses. Confirm these headers on the final hostname during a separately approved deployment.
 
 ## What the assertions cover
 

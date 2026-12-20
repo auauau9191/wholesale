@@ -9,6 +9,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { chromium } from "playwright";
+import { browserEvidence } from "./release-evidence.mjs";
 
 const args = process.argv.slice(2);
 if (args.length > 1 || (args.length && !["--field", "--members"].includes(args[0]))) {
@@ -142,7 +143,10 @@ try {
   }
   if (members) {
     await step("member privacy, orders and page checks", () => qa("expansion-member", "--preview"));
-    await step("disabled preview and existing member pages", () => qa("expansion-member"));
+    await step("disabled preview and existing member pages", async () => {
+      await qa("expansion-member");
+      report.browser = browserEvidence(report.started, new Date().toISOString());
+    });
   }
   if (interrupted) throw new Error("Interrupted");
   report.status = "passed";

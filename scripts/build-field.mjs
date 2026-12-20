@@ -1,3 +1,4 @@
+import { fieldAssetHeaders } from "../src/lib/httpPolicy.server.js";
 import { build } from "vite";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -16,7 +17,8 @@ const files = readdirSync(root, { recursive: true, withFileTypes: true })
   .map((f) => (f.parentPath + "/" + f.name).replaceAll("\\", "/").replace(/^dist\/field\/+/, ""))
   .sort();
 const template = readFileSync("field/offline.js", "utf8");
-const hash = createHash("sha256").update(template);
+const headers = fieldAssetHeaders();
+const hash = createHash("sha256").update(template).update(headers);
 for (const name of files) hash.update(name).update(readFileSync(root + name));
 writeFileSync(
   root + "sw.js",
@@ -24,3 +26,5 @@ writeFileSync(
     .replace('"BUILD_ID"', JSON.stringify(hash.digest("hex").slice(0, 12)))
     .replace('["SHELL_FILES"]', JSON.stringify(files.map((f) => (f === "index.html" ? "/" : "/" + f)))),
 );
+// _headers is deployment metadata. Caching it as an asset would break offline installation.
+writeFileSync(root + "_headers", headers);

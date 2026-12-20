@@ -2,7 +2,8 @@
 // Cloudflare cron trigger (see "triggers" in wrangler.jsonc).
 import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 import { recordRouteError } from "@/lib/error-capture.server";
-import { createServiceClient } from "@/lib/backend/client.server";
+import { createServiceClient, serverEnv } from "@/lib/backend/client.server";
+import { responsePolicy } from "@/lib/httpPolicy.server";
 import { runSampleChecks } from "@/lib/sample-checks.server";
 
 // Runs once the router has loaded the page.
@@ -23,6 +24,9 @@ async function dailyChecks() {
 }
 
 export default {
-  fetch: handler,
+  async fetch(request, env, ctx) {
+    const response = await handler(request, env, ctx);
+    return responsePolicy(request, response, { preview: serverEnv("LOTWISE_MEMBER_PREVIEW") === "1" });
+  },
   scheduled: (_event, _env, ctx) => ctx.waitUntil(dailyChecks()),
 };

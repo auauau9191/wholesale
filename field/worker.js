@@ -1,3 +1,4 @@
+import { responsePolicy } from "../src/lib/httpPolicy.server.js";
 import { expansion } from "../expansion/api.js";
 import { pilot } from "../pilot/api.js";
 import { warehouse } from "../warehouse/api.js";
@@ -35,7 +36,6 @@ function database(env, local) {
 
 async function handler(request, env) {
   const path = new URL(request.url).pathname;
-  if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
   const { url, key, local } = config(env);
   if (path === "/api/config" && request.method === "GET") {
     // Temporary launch check. Exposes no records or connection details.
@@ -139,18 +139,23 @@ async function handler(request, env) {
   }
 }
 
+async function handleAPI(request, env) {
+  try {
+    return await handler(request, env);
+  } catch (e) {
+    if (e instanceof z.ZodError || e instanceof SyntaxError) return reply({ error: "invalid" }, 400);
+    if (e.code === "LW064") return reply({ error: "quota" }, 413);
+    if (e.code === "23505") return reply({ error: "conflict" }, 409);
+    if (e.fieldError) return reply({ error: e.message }, e.fieldError);
+    // Never log tokens, visit bodies, object keys or database connection details.
+    console.error("Field request failed", e.name, e.code);
+    return reply({ error: "retry" }, 503);
+  }
+}
+
 export default {
   async fetch(request, env) {
-    try {
-      return await handler(request, env);
-    } catch (e) {
-      if (e instanceof z.ZodError || e instanceof SyntaxError) return reply({ error: "invalid" }, 400);
-      if (e.code === "LW064") return reply({ error: "quota" }, 413);
-      if (e.code === "23505") return reply({ error: "conflict" }, 409);
-      if (e.fieldError) return reply({ error: e.message }, e.fieldError);
-      // Never log tokens, visit bodies, object keys or database connection details.
-      console.error("Field request failed", e.name, e.code);
-      return reply({ error: "retry" }, 503);
-    }
+    if (!new URL(request.url).pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    return responsePolicy(request, await handleAPI(request, env), { field: true });
   },
 };

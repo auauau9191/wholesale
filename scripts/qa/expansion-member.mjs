@@ -1,5 +1,6 @@
 // Exercise the built member UI on loopback. --preview uses real scoped
 // reads against disposable PostgreSQL, with only the identity provider stubbed.
+import { storefrontPrivacy } from "./privacy.mjs";
 import { preparePreview, exercisePreview } from "./member-preview.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -147,6 +148,7 @@ try {
       break;
     await delay(250);
   }
+  await storefrontPrivacy(origin, preview);
   browser = await chromium.launch();
   const context = await browser.newContext({
     serviceWorkers: "block",
