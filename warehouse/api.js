@@ -440,6 +440,13 @@ async function execute(db, staff, scope, { requestId, data: c }) {
   return result;
 }
 
+// Internal entry for an accepted, server-validated local pilot quote. The
+// caller owns the transaction. Always allocate through the normal batch lock.
+export async function reservePilotStock(db, staff, hub, hold) {
+  const input = command.parse({ requestId: crypto.randomUUID(), data: { ...hold, action: "hold" } });
+  return execute(db, staff, hub, input);
+}
+
 export async function warehouse(db, staff, request, path) {
   const read = request.method === "GET" && path === "/api/warehouse";
   const preview = path === "/api/warehouse/estimate" && request.method === "POST";

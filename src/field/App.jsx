@@ -8,6 +8,8 @@ import Editor from "./Editor.jsx";
 import * as api from "../services/field/api.js";
 import * as local from "../services/field/storage.js";
 
+const Pilot = React.lazy(() => import("../pilot/Pilot.jsx"));
+
 function merge(server, drafts) {
   const map = new Map(drafts.map((v) => [v.id, v]));
   server.forEach((v) => {
@@ -21,6 +23,7 @@ export default function App() {
   const t = (en, tr) => (lang === "tr" ? tr : en);
   const [online, network] = useState(navigator.onLine);
   const [ready, installed] = useState(false);
+  const [showPilot, pilot] = useState(false);
   const [showWarehouse, warehouse] = useState(false);
   const [overview, setOverview] = useState(null);
   const [staff, user] = useState(null);
@@ -88,6 +91,7 @@ export default function App() {
       if (code === "session" || code === "denied") {
         release();
         warehouse(false);
+        pilot(false);
         setOverview(null);
         user(null);
         setRows([]);
@@ -266,7 +270,7 @@ export default function App() {
             {!online && <WifiOff />}
             {!online
               ? t("Offline", "Çevrimdışı")
-              : showWarehouse && staff?.warehouse
+              : (showWarehouse && staff?.warehouse) || (showPilot && staff?.pilot)
                 ? t("Online only", "İnternet gerekli")
                 : ready
                   ? t("Offline ready", "Çevrimdışı hazır")
@@ -359,6 +363,20 @@ export default function App() {
               )}
             </form>
           )
+        ) : showPilot && staff.pilot ? (
+          <React.Suspense fallback={<div className="loading" aria-busy="true" />}>
+            <Pilot
+              key={staff.id}
+              t={t}
+              online={online}
+              back={() => pilot(false)}
+              expired={() =>
+                run(async () => {
+                  throw new Error("session");
+                })
+              }
+            />
+          </React.Suspense>
         ) : showWarehouse && staff.warehouse ? (
           <Warehouse
             key={staff.id}
@@ -417,6 +435,17 @@ export default function App() {
                 </p>
               </div>
               <div className="row">
+                {staff.pilot && (
+                  <button
+                    disabled={busy || !online}
+                    onClick={() => {
+                      fail("");
+                      pilot(true);
+                    }}
+                  >
+                    {t("Order pilot", "Sipariş provası")}
+                  </button>
+                )}
                 {staff.warehouse && (
                   <button
                     disabled={busy || !online}

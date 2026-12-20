@@ -8,7 +8,7 @@ import { join } from "node:path";
 import pg from "pg";
 
 async function inventory(db, schema = "field") {
-  assert.ok(["field", "warehouse"].includes(schema));
+  assert.ok(["field", "warehouse", "pilot"].includes(schema));
   const { rows } = await db.query("select tablename from pg_tables where schemaname=$1 order by tablename", [
     schema,
   ]);
@@ -35,7 +35,7 @@ async function inventory(db, schema = "field") {
   return result;
 }
 
-export async function restoreDrill(admin, source, stock = false) {
+export async function restoreDrill(admin, source, stock = false, pilot = false) {
   assert.match(source, /^postgresql:\/\/postgres@127\.0\.0\.1:\d+\/postgres$/);
   const name = "restore_" + randomUUID().replaceAll("-", "");
   const target = source.replace(/\/postgres$/, "/" + name);
@@ -46,6 +46,7 @@ export async function restoreDrill(admin, source, stock = false) {
   try {
     const before = await inventory(admin);
     assert.ok(before.supplier_visits.length && before.parts.length && before.events.length);
+    const pilotRows = pilot && (await inventory(admin, "pilot"));
     const warehouse = stock && (await inventory(admin, "warehouse"));
     const positions =
       "select code,eligible,available,held,committed,free,sealed,incoming,moved,source_batch from warehouse.positions order by code";
@@ -61,6 +62,7 @@ export async function restoreDrill(admin, source, stock = false) {
       "--no-password",
       "--format=custom",
       "--schema=field",
+      ...(pilot ? ["--schema=pilot"] : []),
       ...(stock ? ["--schema=warehouse"] : []),
       "--file",
       archive,
@@ -78,6 +80,7 @@ export async function restoreDrill(admin, source, stock = false) {
     ]);
     await db.connect();
     assert.deepEqual(await inventory(db), before);
+    if (pilot) assert.deepEqual(await inventory(db, "pilot"), pilotRows);
     if (stock) assert.deepEqual(await inventory(db, "warehouse"), warehouse);
     const check = await db.query(`
       select count(*) as bad from field.files f
@@ -89,6 +92,19 @@ export async function restoreDrill(admin, source, stock = false) {
        (media.bytes is distinct from f.bytes or media.digest is distinct from f.digest or media.parts is distinct from f.hashes)`);
     assert.equal(Number(check.rows[0].bad), 0);
     await db.query("set role lotwise_field_worker");
+    if (pilot) {
+      assert.ok(pilotRows.accepted.length && pilotRows.events.length && pilotRows.proofs.length);
+      for (const name of ["offers", "proofs", "accepted", "events", "approvals", "invoices"]) {
+        await assert.rejects(db.query("delete from pilot." + name + " where false"), { code: "42501" });
+      }
+      await assert.rejects(db.query("update pilot.accepted set snapshot='{}' where false"), {
+        code: "42501",
+      });
+      await assert.rejects(db.query("insert into pilot.proofs select * from pilot.proofs where false"), {
+        code: "42501",
+      });
+      console.log("PASS restored pilot snapshots, evidence, audit rows and restricted permissions");
+    }
     if (stock) {
       assert.deepEqual((await db.query(positions)).rows, balances);
       for (const table of ["rights", "receipts", "specs", "access", "events"]) {

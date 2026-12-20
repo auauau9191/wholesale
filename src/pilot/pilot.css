@@ -1,0 +1,89 @@
+.pilot {
+  padding-bottom: 24px;
+}
+.pilot .pilot-kicker {
+  margin: 16px 0 20px;
+  font-size: 14px;
+}
+.pilot .entry .pilot-amount {
+  display: block;
+  text-align: right;
+}
+.pilot h1 {
+  margin: 4px 0 10px;
+}
+.pilot h2 {
+  margin: 18px 0 12px;
+}
+.pilot-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 20px;
+  border-top: 1px solid var(--edge);
+}
+.pilot-overview,
+.pilot-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.pilot-overview {
+  flex-wrap: wrap;
+  padding: 16px 0;
+  border-color: var(--edge);
+}
+.pilot-overview span,
+.pilot-totals small,
+.pilot small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.pilot-overview strong {
+  display: block;
+  font-size: clamp(20px, 4vw, 26px);
+  letter-spacing: -0.6px;
+}
+.pilot-overview > div:last-child,
+.pilot-totals b {
+  text-align: right;
+}
+.pilot-block {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.pilot-block p {
+  font-size: 14px;
+  margin: 12px 0;
+}
+.pilot ol {
+  list-style: none;
+  padding: 0;
+}
+.pilot li,
+.pilot form {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.pilot fieldset {
+  margin: 0;
+  padding: 0;
+}
+.pilot .warning {
+  margin-top: 12px;
+}
+.pilot .entry > span:first-child {
+  flex: 1;
+}
+@media (max-width: 720px) {
+  .pilot-columns {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .pilot .entry > span:last-child {
+    max-width: 45%;
+  }
+}

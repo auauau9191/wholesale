@@ -1,3 +1,4 @@
+import { pilot } from "../pilot/api.js";
 import { warehouse } from "../warehouse/api.js";
 import { progress, reviewHints } from "./register.js";
 import pg from "pg";
@@ -73,12 +74,19 @@ async function handler(request, env) {
     const staff = (await db.query("select id,code,role from field.staff where active and id=$1", [id]))
       .rows[0];
     check(staff, 403, "denied");
+    const pilotEnabled = env.FIELD_PILOT === "1" && env.FIELD_WAREHOUSE === "1";
+    if (path === "/api/pilot") {
+      check(pilotEnabled, 404, "route");
+      return await pilot(db, staff, request, path);
+    }
     if (path.startsWith("/api/warehouse")) {
       check(env.FIELD_WAREHOUSE === "1", 404, "route");
       return await warehouse(db, staff, request, path);
     }
     if (path.startsWith("/api/files")) return await fileRequest(db, staff, request, path, env);
     if (path === "/api/visits" && request.method === "GET") {
+      if (pilotEnabled)
+        staff.pilot = (await db.query("select role from pilot.access where staff=$1", [id])).rows[0]?.role;
       if (env.FIELD_WAREHOUSE === "1") {
         staff.warehouse = (
           await db.query("select hub from warehouse.access where staff=$1", [id])

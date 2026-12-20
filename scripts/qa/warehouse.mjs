@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-export async function warehouseScenario({ admin, people, call, signIn, button, wait, checkView }) {
+export async function warehouseScenario({ admin, people, call, signIn, button, wait, checkView, pilotTest }) {
   const request = (data, actor = "lin", requestId = randomUUID()) =>
     call(actor, "warehouse", { requestId, data });
   const write = async (data, actor, requestId) => {
@@ -617,6 +617,24 @@ export async function warehouseScenario({ admin, people, call, signIn, button, w
   console.log(
     "PASS independent master replacement, retained history, retired barcode and dispatch exclusion",
   );
+  if (pilotTest)
+    await pilotTest({
+      admin,
+      people,
+      call,
+      signIn,
+      button,
+      wait,
+      checkView,
+      write,
+      batch,
+      pay,
+      spec,
+      sample: fallback.tag,
+      plan,
+      arrive,
+      qc,
+    });
   await admin.query("update warehouse.specs set status='superseded' where ref=$1", [spec]);
   const retired = await batch("TEST-99");
   assert.deepEqual([retired.eligible, retired.available, retired.free], [false, 0, 0]);
