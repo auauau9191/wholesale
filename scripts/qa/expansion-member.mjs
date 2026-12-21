@@ -1,5 +1,6 @@
 // Exercise the built member UI on loopback. --preview uses real scoped
 // reads against disposable PostgreSQL, with only the identity provider stubbed.
+import { exerciseHandoff, prepareHandoff } from "./handoff.mjs";
 import { storefrontPrivacy } from "./privacy.mjs";
 import { preparePreview, exercisePreview } from "./member-preview.mjs";
 import assert from "node:assert/strict";
@@ -14,7 +15,8 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
-const preview = process.argv.includes("--preview");
+const handoff = process.argv.includes("--handoff");
+const preview = handoff || process.argv.includes("--preview");
 const origin = "http://127.0.0.1:4216";
 const url = process.env.FIELD_TEST_DB;
 assert.match(
@@ -89,7 +91,8 @@ function data({ entity, op, args }) {
     next_cursor: String(end),
   };
 }
-let identity,
+let release,
+  identity,
   browser,
   proxy,
   server,
@@ -103,8 +106,10 @@ try {
   const db = new pg.Client(memberUrl);
   try {
     await db.connect();
-    if (preview) identity = await preparePreview(db, records, user);
-    else
+    if (preview) {
+      identity = await preparePreview(db, records, user);
+      if (handoff) release = await prepareHandoff(admin, memberUrl);
+    } else
       await db.query(
         "create table public.app_settings(id int,created_date date); create table public.product(id int,created_date date,product_id text,status text)",
       );
@@ -128,6 +133,7 @@ try {
       "--var",
       "VITE_SUPABASE_URL:" + (preview ? "http://127.0.0.1:" + identity.address().port : origin),
       ...(preview ? ["--var", "LOTWISE_MEMBER_PREVIEW:1", "--var", "VITE_SUPABASE_ANON_KEY:fixture"] : []),
+      ...(handoff ? ["--var", "LOTWISE_HANDOFF_PREVIEW:1"] : []),
       "--persist-to",
       persist,
       "--var",
@@ -148,7 +154,8 @@ try {
       break;
     await delay(250);
   }
-  await storefrontPrivacy(origin, preview);
+  // The handoff begins with a non-demo account to prove it is rejected.
+  if (!handoff) await storefrontPrivacy(origin, preview);
   browser = await chromium.launch();
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -192,7 +199,7 @@ try {
     });
     snapshots.set("/" + name + ".html", html);
   }
-  if (preview) {
+  if (preview && !handoff) {
     // Render the public example anonymously before installing the test login.
     for (const reducedMotion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion });
@@ -221,7 +228,8 @@ try {
       ),
     user,
   );
-  if (preview) await exercisePreview(page, origin, capture, identity);
+  if (handoff) await exerciseHandoff(page, origin, capture, release);
+  else if (preview) await exercisePreview(page, origin, capture, identity);
   else {
     assert.equal((await fetch(origin + "/api/member-preview")).status, 404);
     await page.goto(origin + "/browse");
@@ -273,7 +281,11 @@ try {
       "--paths",
       [...snapshots.keys()].join(","),
       "--out",
-      preview ? "qa-report/gate-member-preview" : "qa-report/gate-member-expansion",
+      handoff
+        ? "qa-report/gate-member-handoff"
+        : preview
+          ? "qa-report/gate-member-preview"
+          : "qa-report/gate-member-expansion",
     ],
     { stdio: "inherit" },
   );
@@ -287,6 +299,7 @@ try {
     await Promise.race([once(server, "exit"), delay(1500)]);
   }
   try {
+    await release?.close();
     if (created) await admin.query("drop database " + database + " with (force)");
   } finally {
     await admin.end();

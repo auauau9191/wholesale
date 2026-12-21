@@ -1,4 +1,5 @@
 import { recordedChecks, hasSignedEvidence } from "./catalogueEvidence.server.js";
+import { handoffCatalogue } from "./handoffPreview.server.js";
 import { memberOrders } from "./memberOrders.server.js";
 import { calendarDate as date } from "./memberDates.js";
 import { catalogueRows } from "../services/cataloguePages.js";
@@ -75,7 +76,7 @@ function history(row, products, day) {
 
 // This projection is read-only. Neither an inventory reservation nor a
 // determination that this buyer can claim a sample follows from the counts.
-export async function memberPreview(db, day = today(), section = "catalogue") {
+export async function memberPreview(db, day = today(), section = "catalogue", handoff = null) {
   const user = await db.auth.me();
   if (!user?.id || !text(user.email)) throw fail("Sign in required", 401);
   if (user.membership_active !== true) throw fail("Active membership required", 403);
@@ -96,9 +97,17 @@ export async function memberPreview(db, day = today(), section = "catalogue") {
   // Use the caller's scoped entities. Keep legacy demo data separate even
   // when a code or a revision is reused in the same database.
   const demo = profile.is_demo === true;
-  if (section === "orders") return memberOrders(db, user, demo);
   const rows = (type, where = {}, sort = "-created_date") =>
     catalogueRows(e[type], { ...where, is_demo: demo }, sort);
+  const account = { plan: plans.get(profile.plan) || null, paidUntil: profile.paid_until };
+  if (handoff) {
+    if (!demo) throw fail("Rehearsal membership required", 403);
+    const identity = { viewer: user.id, demo, checkedAt: new Date().toISOString() };
+    if (section === "orders") return { ...identity, trackingUnavailable: false, orders: [] };
+    const hubs = unique(await rows("Hub"), (r) => text(r.hub_code));
+    return { ...identity, account, requests: [], ...handoffCatalogue(await handoff(), hubs, day) };
+  }
+  if (section === "orders") return memberOrders(db, user, demo);
   const categories = unique(await rows("Category", {}, "sort_order"), (r) => text(r.code));
   const suppliers = unique(await rows("Supplier", { pipeline_stage: "live" }), (r) => text(r.supplier_code));
   const hubs = unique(await rows("Hub"), (r) => text(r.hub_code));
@@ -182,7 +191,7 @@ export async function memberPreview(db, day = today(), section = "catalogue") {
   return {
     viewer: user.id,
     demo,
-    account: { plan: plans.get(profile.plan) || null, paidUntil: profile.paid_until },
+    account,
     suppliers: [...profilesByCode.values()],
     products: [...products.values()],
     requests,
@@ -190,7 +199,7 @@ export async function memberPreview(db, day = today(), section = "catalogue") {
   };
 }
 
-export async function memberPreviewResponse(enabled, getClient, section) {
+export async function memberPreviewResponse(enabled, getClient, section, handoff = null) {
   const reply = (status, payload = null) =>
     Response.json(payload, {
       status,
@@ -198,7 +207,7 @@ export async function memberPreviewResponse(enabled, getClient, section) {
     });
   if (enabled !== true) return reply(404);
   try {
-    return reply(200, await memberPreview(getClient(), today(), section));
+    return reply(200, await memberPreview(getClient(), today(), section, handoff));
   } catch (error) {
     return reply([401, 403].includes(error?.status) ? error.status : 503);
   }

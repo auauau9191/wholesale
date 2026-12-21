@@ -12,10 +12,11 @@ import { chromium } from "playwright";
 import { browserEvidence } from "./release-evidence.mjs";
 
 const args = process.argv.slice(2);
-if (args.length > 1 || (args.length && !["--field", "--members"].includes(args[0]))) {
-  throw new Error("Use no arguments for all checks, or --field or --members");
+if (args.length > 1 || (args.length && !["--field", "--members", "--handoff"].includes(args[0]))) {
+  throw new Error("Use no arguments for all checks, or --field, --members or --handoff");
 }
-const field = !args.includes("--members");
+const handoffOnly = args.includes("--handoff");
+const field = !args.includes("--members") && !handoffOnly;
 const members = !args.includes("--field");
 const suite = args[0]?.slice(2) || "all";
 const output = "qa-report/release-" + suite + ".json";
@@ -142,6 +143,9 @@ try {
     await step("local private object storage", () => qa("field", "--wrangler", "--r2"));
   }
   if (members) {
+    await step("reviewed catalogue handoff", () => qa("expansion-member", "--handoff"));
+  }
+  if (members && !handoffOnly) {
     await step("member privacy, orders and page checks", () => qa("expansion-member", "--preview"));
     await step("disabled preview and existing member pages", async () => {
       await qa("expansion-member");

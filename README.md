@@ -4,6 +4,8 @@ A members-only sourcing platform for Australian businesses buying from Chinese f
 
 **Promise: "See it. Touch it. Then order it."**
 
+For the Phase 7 [catalogue handoff rehearsal](handoff/README.md), run `npm run test:handoff`. It uses synthetic staff decisions and a demo member on disposable local databases.
+
 For the Phase 6 rehearsal, see [isolated release checks](docs/launch-hardening.md). Run `npm run test:release` from a clean checkout with PostgreSQL 16 and Playwright installed.
 
 ## What is in the app

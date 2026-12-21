@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   # Exercise this stacked draft without retargeting it or enabling a deployment.
   push:
-    branches: [phase6/launch-hardening]
+    branches: [phase6/launch-hardening, phase7/catalogue-handoff]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'

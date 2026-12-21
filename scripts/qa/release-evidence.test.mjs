@@ -9,7 +9,7 @@ const started = "2026-12-20T02:00:00Z",
 const stat = () => ({ isFile: () => true, mtimeMs: Date.parse(when), size: 1000 });
 function read(path) {
   const dir = path.slice(0, path.lastIndexOf("/"));
-  const names = dir.endsWith("preview") ? screens.preview : screens.expansion;
+  const names = screens[dir.split("-").at(-1)];
   return {
     when,
     pages: names.map((name) => ({
@@ -32,13 +32,13 @@ const full = {
   status: "passed",
   cleanedUp: true,
   steps: stages.map((name) => ({ name, status: "passed", seconds: 1 })),
-  browser: { views: 16, screenshots: 112, linkChecks: 32, accessibilityScans: 32, violations: 0 },
+  browser: { views: 19, screenshots: 133, linkChecks: 38, accessibilityScans: 38, violations: 0 },
 };
 
 test("a complete release summary contains only verified totals and the tested revision", () => {
   const summary = verifyRelease(full, revision, read, stat);
   assert.ok(summary.includes(revision));
-  assert.match(summary, /16 views, 112 screenshots/);
+  assert.match(summary, /19 views, 133 screenshots/);
   assert.doesNotMatch(summary, /\.png|\.html|127\.0\.0\.1/);
 });
 

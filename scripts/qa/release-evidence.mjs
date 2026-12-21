@@ -12,6 +12,7 @@ export const stages = [
   "disposable PostgreSQL",
   "field, warehouse, pilot, expansion and restore",
   "local private object storage",
+  "reviewed catalogue handoff",
   "member privacy, orders and page checks",
   "disabled preview and existing member pages",
 ];
@@ -31,6 +32,7 @@ export const screens = {
     "tracking",
     "samples",
   ],
+  handoff: ["handoff", "handoff-product", "handoff-withdrawn"],
   expansion: ["browse", "category", "supplier"],
 };
 const widths = [360, 390, 768, 1024, 1440, 1920, 2560];
