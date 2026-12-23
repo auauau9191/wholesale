@@ -1,0 +1,11 @@
+**/build/
+**/.gradle/
+**/local.properties
+**/bin/
+**/obj/
+**/host.txt
+**/Brand.xcassets/
+**/*.xcodeproj/
+**/*.keystore
+**/*.jks
+**/*.pfx

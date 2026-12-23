@@ -1,0 +1,59 @@
+name: Platform builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase8/platform-release, main]
+    paths: [platforms/**, public/icons/**, .github/workflows/platforms.yml]
+permissions:
+  contents: read
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    name: ${{ matrix.target }} preview
+    timeout-minutes: 26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Android
+            runner: ubuntu-24.04
+          - target: Apple
+            runner: macos-15
+          - target: Windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: matrix.target == 'Android'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - if: matrix.target == 'Android'
+        run: gradle -p platforms/android :app:assembleDebug :app:bundleRelease --no-daemon
+      - if: matrix.target == 'Apple'
+        run: |
+          command -v xcodegen || brew install xcodegen
+          bash platforms/apple/build.sh
+          ditto -c -k --keepParent platforms/apple/build/Member/Build/Products/Release-iphonesimulator/Member.app Member-simulator.zip
+          ditto -c -k --keepParent platforms/apple/build/Desktop/Build/Products/Release/Desktop.app Desktop-unsigned.zip
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - if: matrix.target == 'Windows'
+        run: ./platforms/windows/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Lotwise-${{ matrix.target }}-development
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            platforms/android/app/build/outputs/apk/debug/*.apk
+            platforms/android/app/build/outputs/bundle/release/*.aab
+            platforms/windows/bin/*.msix
+            Member-simulator.zip
+            Desktop-unsigned.zip

@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' version '8.13.2' }
+
+def appHost = providers.environmentVariable("LOTWISE_HOST").getOrElse("wholesale.nurali-rustamov-projects.workers.dev")
+if (!(appHost ==~ /[a-z0-9]+([.-][a-z0-9]+)+/)) throw new GradleException("Set a DNS hostname")
+android {
+    namespace 'au.lotwise.member'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'au.lotwise.member'
+        minSdk 30
+        targetSdk 36
+        versionCode 1
+        versionName "0.1.0"
+        buildConfigField "String", "HOST", '"' + appHost + '"'
+        manifestPlaceholders = [lotwiseHost: appHost]
+    }
+    sourceSets.main.res.srcDir layout.buildDirectory.dir("generated/brand")
+}
+tasks.register("brand", Copy) {
+    from "../../../public/icons/icon-512.png"
+    into layout.buildDirectory.dir("generated/brand/drawable-nodpi")
+    rename { 'lotwise.png' }
+}
+preBuild.dependsOn brand
