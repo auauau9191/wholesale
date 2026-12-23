@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: platforms-${{ github.ref }}
+  group: platforms-intel-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   compile:
@@ -20,7 +20,7 @@ jobs:
           - target: Android
             runner: ubuntu-24.04
           - target: Apple
-            runner: macos-26
+            runner: macos-26-intel
           - target: Windows
             runner: windows-2025
     runs-on: ${{ matrix.runner }}

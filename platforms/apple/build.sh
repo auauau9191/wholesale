@@ -24,8 +24,15 @@ host="${LOTWISE_HOST:-wholesale.nurali-rustamov-projects.workers.dev}"
 [[ "$host" =~ ^[a-z0-9]+([.-][a-z0-9]+)+$ ]]
 printf %s "$host" > host.txt
 xcodegen generate
-for scheme in Member Desktop; do
-  sdk=iphonesimulator
-  if [[ "$scheme" = Desktop ]]; then sdk=macosx; fi
-  xcodebuild -quiet -project Lotwise.xcodeproj -scheme "$scheme" -sdk "$sdk" -configuration Release -derivedDataPath "build/$scheme" LOTWISE_HOST="$host" CODE_SIGNING_ALLOWED=NO build
+for sdk in iphonesimulator iphoneos macosx; do
+  scheme=Member
+  case "$sdk" in
+    iphonesimulator) path=Member; product=Release-iphonesimulator/Member.app; resources=.;;
+    iphoneos) path=Device; product=Release-iphoneos/Member.app; resources=.;;
+    macosx) scheme=Desktop; path=Desktop; product=Release/Desktop.app; resources=Contents/Resources;;
+  esac
+  xcodebuild -quiet -project Lotwise.xcodeproj -scheme "$scheme" -sdk "$sdk" -configuration Release -derivedDataPath "build/$path" LOTWISE_HOST="$host" CODE_SIGNING_ALLOWED=NO build
+  bundle="build/$path/Build/Products/$product/$resources"
+  cmp host.txt "$bundle/host.txt"
+  plutil -lint "$bundle/PrivacyInfo.xcprivacy"
 done

@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
     private String launch(Uri u) {
         if (local(u)) {
             String path = u.getEncodedPath();
-            if (Set.of("/samples", "/updates", "/orders").contains(path)) return origin + path;
+            if (path != null && Set.of("/samples", "/updates", "/orders").contains(path)) return origin + path;
             String id = u.getQueryParameter("id");
             if ("/product".equals(path) && id != null && id.matches("[A-Za-z0-9_-]{1,80}"))
                 return origin + path + "?id=" + id;
@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
         retry = new Button(this);
         retry.setText("Couldn’t connect. Try again");
         retry.setVisibility(View.GONE);
-        retry.setOnClickListener(v -> refresh());
+        retry.setOnClickListener(v -> { if (!lock.isShown()) refresh(); });
         root.addView(retry);
         web = new WebView(this);
         web.setVisibility(View.GONE);
@@ -93,7 +93,7 @@ public final class MainActivity extends Activity {
         // Use the system photo chooser for on-device label reading. No blanket storage permission.
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> result, FileChooserParams p) {
-                if (photo != null || w.getUrl() == null || !local(Uri.parse(w.getUrl()))) return false;
+                if (lock.isShown() || photo != null || w.getUrl() == null || !local(Uri.parse(w.getUrl()))) return false;
                 photo = result;
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
                 try { startActivityForResult(pick, 43); }
