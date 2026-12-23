@@ -110,6 +110,11 @@ try {
     await db.connect();
     if (preview) {
       identity = await preparePreview(db, records, user);
+      if (workspace) {
+        await db.query(`insert into public.member_profile (user_email,business_name,plan)
+          values ('legacy@example.test','Pending business','annual');
+          update public."order" set status='deposit_pending', timeline='[]' where order_no='WS-1041'`);
+      }
       if (handoff) release = await prepareHandoff(admin, memberUrl, identity.actors);
     } else
       await db.query(

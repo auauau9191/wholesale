@@ -523,22 +523,8 @@ html:has(.lw-menu[open]) {
   color: white;
   background: #15130f;
 }
-.lw-guide .dk-input {
-  position: relative;
-}
-.lw-guide .dk-input svg {
-  position: absolute;
-  right: 12px;
-  top: 10px;
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-}
-.lw-guide .dk-field__error {
-  display: block;
-  color: #b42318;
-}
+.lw-guide input[aria-invalid="true"] + p {color: #b42318;}
+.lw-estimate dl > div[hidden] {display: none;}
 .lw-guide .lw-estimate {
   background: var(--graphite);
   color: white;

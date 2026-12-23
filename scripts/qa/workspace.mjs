@@ -11,6 +11,7 @@ const member = [
   "/samples",
   "/orders",
   "/orders/WS-1042",
+  "/orders/WS-1041",
   "/orders/new",
   "/compare",
   "/account",
@@ -95,7 +96,11 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
             },
           });
           return violations
-            .filter((v) => ["serious", "critical"].includes(v.impact))
+            .filter(
+              (v) =>
+                ["serious", "critical"].includes(v.impact) ||
+                v.id === "landmark-unique",
+            )
             .map((v) => [
               v.id,
               v.nodes.length,
@@ -112,6 +117,16 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
       const name = token + path.replace(/\W+/g, "-");
       assert.equal(new URL(page.url()).pathname, path.split("?")[0]);
       await page.locator(".lw-workspace,.lw-print").first().waitFor();
+      if (token === "first" || path === "/orders/WS-1041") {
+        await page.getByText(/Bank transfer details are unavailable/).waitFor();
+        assert.equal(await page.getByText(/YOUR BANK/).count(), 0);
+      }
+      if (path.startsWith("/orders/WS-")) {
+        assert.doesNotMatch(
+          await page.locator("main").innerText(),
+          /undefined|NaN|A\$null/,
+        );
+      }
       await inspect(path, name);
       if (path === "/browse" || path === "/admin") {
         await capture(name, page);
@@ -148,6 +163,7 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
     await page.close();
   };
   await screens("local-test", member);
+  await screens("first", ["/account"]);
   await screens("staff", admin);
   await screens("desk", ["/admin"]);
   assert.deepEqual(issues, [], JSON.stringify(issues));
