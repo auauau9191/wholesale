@@ -51,7 +51,7 @@
       "note": "What needs attention today.",
       "emptyTitle": "Nothing to report yet.",
       "emptyNote": "Counts appear as members, suppliers, samples and orders arrive.",
-      "noteCount": "{send} samples to send, {pending} members to activate, {overdue} decisions overdue.",
+      "noteCount": "Samples to send ({send}) · Members to activate ({pending}) · Overdue decisions ({overdue})",
       "tile": {
         "pending_members": "Members to activate",
         "active_members": "Active members",
@@ -65,14 +65,14 @@
         "live_suppliers": "Live suppliers"
       },
       "commission": "Commission withheld this month",
-      "commissionNote": "Summed from {count} balance payouts."
+      "commissionNote": "Balance payouts included in this total ({count})"
     },
     "inventory": {
       "title": "Sample inventory",
       "note": "Every unit on the shelf, from the master that never leaves to the ones out with members.",
       "emptyTitle": "No sample units yet.",
       "emptyNote": "Units arrive with a container, are checked against the signed spec, then go on the shelf.",
-      "noteCount": "{hub} · {onShelf} units free to send; {low} products at or below the reorder level.",
+      "noteCount": "{hub} · Units available to send ({onShelf}) · Products at or below the reorder level ({low})",
       "headProduct": "Product",
       "headShelf": "Shelf",
       "col": {
@@ -99,7 +99,7 @@
       "note": "Who has joined, who is waiting for review and whose plan needs attention.",
       "emptyTitle": "No members yet.",
       "emptyNote": "A member appears the moment an ABN is submitted for review.",
-      "noteCount": "{total} in total; {pending} waiting for you to check their ABN and payment, then activate.",
+      "noteCount": "{pending} of {total} awaiting activation. Check the ABN and payment before activating each membership.",
       "activate": "Activate membership",
       "putOnHold": "Put on hold",
       "activated": "{name} is active. Their joining sample credit is ready.",
@@ -135,7 +135,7 @@
       "note": "What members can browse, and the risk tier behind each one.",
       "emptyTitle": "No categories yet.",
       "emptyNote": "A category needs a code and a risk tier before products can join it.",
-      "noteCount": "{live} of {total} categories are open to members.",
+      "noteCount": "{live} of {total} open to members.",
       "headCategory": "Category",
       "headRisk": "Risk",
       "headSuppliers": "Live suppliers",
@@ -157,11 +157,11 @@
     },
     "hubs": {
       "title": "Hubs",
-      "note": "{count} hubs taking samples. The first hub serves a member's state, the fallback rank decides which one is tried next.",
+      "note": "Active hubs ({count}). The member’s state determines the first hub. Fallback rank sets the order for the rest.",
       "notePlain": "Who runs each hub, which states it serves first and which hub is tried next.",
       "emptyTitle": "No hubs set up yet.",
       "emptyNote": "Brisbane and Sydney each need a manager and a fallback order.",
-      "unitsOnShelf": "{count} sample units on the shelf",
+      "unitsOnShelf": "Sample units on the shelf ({count})",
       "save": "Save hub",
       "saved": "{name} saved.",
       "fieldName": "Hub name",
@@ -191,7 +191,7 @@
     },
     "pipeline": {
       "title": "Supplier pipeline",
-      "note": "{live} factories are live and {blocked} in the pipeline still have conditions to meet. Drag a card to move it; Live checks the conditions first.",
+      "note": "{live} live · {blocked} awaiting checks. Drag a card to move it. The system checks outstanding requirements before publication.",
       "notePlain": "Factories from the first screen through the visit and the film to a signed agreement.",
       "allCategories": "All categories",
       "rejected": "Rejected {count}",
@@ -204,7 +204,7 @@
     },
     "suppliers": {
       "title": "Suppliers",
-      "note": "{total} factories on file, {live} live. A record holds the visit, the film, the checks and the money terms.",
+      "note": "{live} of {total} live. Open a supplier to see the visit, footage, checks and commercial terms.",
       "notePlain": "Every factory we work with, live and in progress.",
       "all": "All {count}",
       "openPipeline": "Open the pipeline",
@@ -218,7 +218,7 @@
     },
     "products": {
       "title": "Products",
-      "note": "{total} products, {live} live. A product goes live once its spec is signed and a sample unit is on a shelf.",
+      "note": "{live} of {total} live. Each product needs a signed specification and a sample on the shelf.",
       "notePlain": "The catalogue, its price tiers and the signed spec behind each one.",
       "all": "All {count}",
       "empty": "No products with that status.",
@@ -232,7 +232,7 @@
     },
     "orders": {
       "title": "Orders and inspections",
-      "note": "{total} orders, {needs} with a step waiting on us. Each step is taken in order.",
+      "note": "{needs} of {total} awaiting action. Open an order to see the next step.",
       "notePlain": "Orders in production, in inspection and on the water.",
       "all": "All {count}",
       "empty": "No orders with that status.",
@@ -282,7 +282,7 @@
     },
     "payouts": {
       "title": "Supplier payouts",
-      "note": "{count} payouts to send, {net} net. The balance carries our commission; the deposit does not.",
+      "note": "{count} to send · {net} net. Commission comes out of the balance payout.",
       "notePlain": "Deposits and balances, with our commission withheld from the balance.",
       "headPayout": "Payout",
       "headSupplier": "Supplier",
@@ -313,7 +313,7 @@
       "findingLateMany": "{count} are past our {days}-business-day promise.",
       "findingOk": "none are past our {days}-business-day promise.",
       "updated": "Updated {time} today",
-      "printLabels": "Print {count} dispatch labels",
+      "printLabels": "Print dispatch labels ({count})",
       "countOne": "{count} request",
       "countMany": "{count} requests",
       "empty": {
