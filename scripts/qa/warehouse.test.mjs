@@ -101,3 +101,31 @@ test("portfolio sums both hubs, flags unknown batches and handles 360 products",
   assert.equal(totals.products[0].known, "18200");
   assert.equal(totals.products[1].missing, 1);
 });
+
+import { readFileSync } from "node:fs";
+import { indexFixture, manifest } from "./legacy-hold.mjs";
+import { legacyBaseline } from "./release-evidence.mjs";
+
+test("legacy quarantine accounts for both sources, with stable keys and zero movement", () => {
+  const { entries, summary } = manifest();
+  assert.deepEqual(summary, legacyBaseline);
+  assert.equal(entries.filter((e) => e.collision).length, 2 * summary.shared);
+  assert.equal(new Set(entries.map((r) => r.ref)).size, 534);
+  assert.equal(entries.filter((e) => e.disposition !== "hold_for_review").length, 0);
+  assert.doesNotMatch(JSON.stringify(entries), /@|https?:|document_url|checked_by|notes/);
+});
+
+test("a missing parent, duplicate key, extra statement or non-demo row blocks the dry run", () => {
+  const text = readFileSync("supabase/demo-seed.sql", "utf8");
+  const parent = text.split("\n").find((l) => l.startsWith("insert into public.hub "));
+  assert.ok(parent);
+  for (const bad of [
+    text.replace(parent, ""),
+    text + "\n" + parent,
+    text + "\ndelete from public.supplier;",
+    text.replace("values (true);", "values (false);"),
+  ]) {
+    assert.throws(() => indexFixture("demo-seed", bad));
+  }
+  assert.throws(() => indexFixture("unknown", text));
+});

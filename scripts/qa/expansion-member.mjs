@@ -108,7 +108,7 @@ try {
     await db.connect();
     if (preview) {
       identity = await preparePreview(db, records, user);
-      if (handoff) release = await prepareHandoff(admin, memberUrl);
+      if (handoff) release = await prepareHandoff(admin, memberUrl, identity.actors);
     } else
       await db.query(
         "create table public.app_settings(id int,created_date date); create table public.product(id int,created_date date,product_id text,status text)",
@@ -133,7 +133,7 @@ try {
       "--var",
       "VITE_SUPABASE_URL:" + (preview ? "http://127.0.0.1:" + identity.address().port : origin),
       ...(preview ? ["--var", "LOTWISE_MEMBER_PREVIEW:1", "--var", "VITE_SUPABASE_ANON_KEY:fixture"] : []),
-      ...(handoff ? ["--var", "LOTWISE_HANDOFF_PREVIEW:1"] : []),
+      ...(handoff ? ["--var", "LOTWISE_HANDOFF_PREVIEW:1", "--var", "LOTWISE_REVIEW_DESK:1"] : []),
       "--persist-to",
       persist,
       "--var",
@@ -155,7 +155,10 @@ try {
     await delay(250);
   }
   // The handoff begins with a non-demo account to prove it is rejected.
-  if (!handoff) await storefrontPrivacy(origin, preview);
+  if (!handoff) {
+    await storefrontPrivacy(origin, preview);
+    assert.equal((await fetch(origin + "/api/publication")).status, 404);
+  }
   browser = await chromium.launch();
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -163,6 +166,7 @@ try {
     reducedMotion: "reduce",
   });
   const page = await context.newPage();
+  const mainPage = page;
   page.setDefaultTimeout(8500);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -178,7 +182,7 @@ try {
     return route.continue();
   });
   const snapshots = new Map();
-  async function capture(name) {
+  async function capture(name, page = mainPage) {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => document.fonts.ready);
@@ -186,6 +190,16 @@ try {
     }
     const html = await page.evaluate(() => {
       const doc = document.documentElement.cloneNode(true);
+      // Preserve live control states when replaying the synthetic review screens.
+      if (document.querySelector(".review-desk")) {
+        const originals = document.querySelectorAll(".review-desk input,.review-desk textarea");
+        doc.querySelectorAll(".review-desk input,.review-desk textarea").forEach((field, i) => {
+          const src = originals[i];
+          if (src.type === "checkbox") field.toggleAttribute("checked", src.checked);
+          else if (src.type === "textarea") field.textContent = src.value;
+          else field.setAttribute("value", src.value);
+        });
+      }
       doc
         .querySelectorAll("script,link[rel=modulepreload],link[rel=preload],link[rel=preconnect]")
         .forEach((n) => n.remove());

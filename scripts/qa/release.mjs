@@ -3,12 +3,22 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { chromium } from "playwright";
+import { failureAlerts, notifyFailure } from "./release-alerts.mjs";
+import { rehearseHold } from "./legacy-hold.mjs";
 import { browserEvidence } from "./release-evidence.mjs";
 
 const args = process.argv.slice(2);
@@ -135,6 +145,9 @@ try {
   if (members) await step("storefront build", () => run("npm", "run", "build"));
   if (field) await step("field build", () => run("npm", "run", "build:field"));
   await step("disposable PostgreSQL", start);
+  await step("legacy quarantine and rollback", async () => {
+    report.legacy = await rehearseHold(env.FIELD_TEST_DB);
+  });
   const qa = (script, ...args) => run(process.execPath, "scripts/qa/" + script + ".mjs", ...args);
   if (field) {
     await step("field, warehouse, pilot, expansion and restore", () =>
@@ -143,7 +156,12 @@ try {
     await step("local private object storage", () => qa("field", "--wrangler", "--r2"));
   }
   if (members) {
-    await step("reviewed catalogue handoff", () => qa("expansion-member", "--handoff"));
+    await step("reviewed catalogue and recovery", async () => {
+      env.CATALOGUE_DRILL = join(sandbox, "catalogue-drill.json");
+      await qa("expansion-member", "--handoff");
+      report.recovery = JSON.parse(readFileSync(env.CATALOGUE_DRILL, "utf8"));
+      delete env.CATALOGUE_DRILL;
+    });
   }
   if (members && !handoffOnly) {
     await step("member privacy, orders and page checks", () => qa("expansion-member", "--preview"));
@@ -170,6 +188,7 @@ try {
   } finally {
     report.finished = new Date().toISOString();
     save();
+    notifyFailure(failureAlerts(report));
     console.log("Local release checks " + report.status + " · " + output);
   }
 }

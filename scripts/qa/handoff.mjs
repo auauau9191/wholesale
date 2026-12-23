@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import pg from "pg";
+import { restoreCatalogue } from "./catalogue-restore.mjs";
+import { exerciseDesk } from "./publication.mjs";
 import { seed } from "./expansion-fixtures.mjs";
 import { readerAddress } from "../../src/lib/handoffPreview.server.js";
 import { propose, inspect, decide } from "../../handoff/review.js";
@@ -32,7 +34,7 @@ async function setup(source, people) {
         name.startsWith("review") ? "reviewer" : "operator",
       ]);
     }
-    await source.query("alter role lotwise_handoff_reader login");
+    await source.query("alter role lotwise_handoff_reader login; alter role lotwise_handoff_review login");
     await source.query("commit");
   } catch (error) {
     await source.query("rollback");
@@ -40,7 +42,7 @@ async function setup(source, people) {
   }
 }
 
-export async function prepareHandoff(admin, memberUrl) {
+export async function prepareHandoff(admin, memberUrl, actors) {
   const reader = readerAddress(memberUrl);
   const name = new URL(reader).pathname.slice(1);
   const url = memberUrl.replace(/member_qa_.*$/, name);
@@ -73,6 +75,15 @@ export async function prepareHandoff(admin, memberUrl) {
     created = true;
     await db.connect();
     await member.connect();
+    for (const key of ["review", "review2", "lin"]) {
+      const email = key + "@example.test";
+      actors.set("Bearer " + key, { id: "auth-" + key, email });
+      await member.query("insert into public.users(id,auth_id,email,role) values($1,$2,$3,'admin')", [
+        people[key],
+        "auth-" + key,
+        email,
+      ]);
+    }
     await setup(db, people);
     installed = true;
     await seed(db, people);
@@ -210,6 +221,7 @@ export async function exerciseHandoff(page, origin, capture, release) {
   );
   assert.deepEqual((await load()).products, []);
   const { all, actor, replacement } = await review(release);
+  const approved = await restoreCatalogue(release, 360);
   const before = await load(200, "?supplier=bogus&viewer=other");
   assert.equal(before.demo, true);
   assert.deepEqual(
@@ -284,13 +296,20 @@ export async function exerciseHandoff(page, origin, capture, release) {
   await page.goto(origin + "/member-preview");
   await page.getByText("There are no published products for this account yet.").waitFor();
   await capture("handoff-withdrawn");
-  await db.query("revoke select on handoff.member_catalogue from lotwise_handoff_reader");
-  await load(503);
   assert.equal((await member.query("select count(*)::int n from public.product")).rows[0].n, 361);
   assert.equal(
     (await db.query("select count(*)::int n from handoff.events where action='approve'")).rows[0].n,
     2,
   );
   await assert.rejects(inspect(writer, people.mei, all.id), /access/);
+  const withdrawn = await restoreCatalogue(release, 0);
+  await exerciseDesk(page, origin, capture, release, load);
+  await db.query("revoke select on handoff.member_catalogue from lotwise_handoff_reader");
+  await load(503);
+  if (process.env.CATALOGUE_DRILL)
+    writeFileSync(process.env.CATALOGUE_DRILL, JSON.stringify({ approved, withdrawn }), {
+      flag: "wx",
+      mode: 0o600,
+    });
   console.log("PASS withdrawal, stale replacement and unavailable reader never fall back to legacy listings");
 }

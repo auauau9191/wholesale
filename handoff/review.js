@@ -32,7 +32,7 @@ async function transaction(db, actor, publisher, run) {
     const reviewer = (await db.query("select publisher from handoff.reviewers where id=$1", [actor])).rows[0];
     check(reviewer && (!publisher || reviewer.publisher), "access");
     const head = (await db.query("select * from handoff.head")).rows[0];
-    const result = await run(head);
+    const result = await run(head, reviewer);
     await db.query("commit");
     return result;
   } catch (error) {
@@ -111,8 +111,23 @@ export async function inspect(db, actor, proposal) {
         : [];
     const existing = new Map(previous.map((p) => [p.id, p]));
     const incoming = new Set(row.items.map((p) => p.id));
+    const closed =
+      (await db.query("select 1 from handoff.events where proposal=$1", [proposal])).rowCount > 0;
+    const own = actor === row.author;
+    const stale = row.base !== (head?.seq ?? 0);
+    let block = closed ? "decided" : own ? "own" : stale ? "stale" : null;
+    if (!block) {
+      try {
+        await validateApproval(db, row, actor);
+      } catch (error) {
+        if (!["ineligible", "changed", "not-independent", "access"].includes(error.message)) throw error;
+        block = error.message;
+      }
+    }
     return {
       ...summary(row),
+      block,
+      canReturn: !closed && !own,
       generation: head?.seq ?? 0,
       adds: row.items
         .filter((p) => !existing.has(p.id))
@@ -154,17 +169,7 @@ export async function decide(db, actor, input) {
       );
       if (action === "approve") {
         check(row.base === (head?.seq ?? 0), "stale");
-        check(
-          (await db.query("select 1 from handoff.reviewers where id=$1", [row.author])).rowCount,
-          "access",
-        );
-        const current = await candidates(
-          db,
-          row.items.map((p) => p.spec),
-          actor,
-        );
-        // Both objects came from jsonb. Compare the exact ordered set including provenance.
-        check(JSON.stringify(current) === JSON.stringify(row.items), "changed");
+        await validateApproval(db, row, actor);
       }
     }
     const { rows } = await db.query(
@@ -172,5 +177,70 @@ export async function decide(db, actor, input) {
       [request, proposal, row.author, actor, action, reason],
     );
     return rows[0].seq;
+  });
+}
+
+async function validateApproval(db, row, actor) {
+  check((await db.query("select 1 from handoff.reviewers where id=$1", [row.author])).rowCount, "access");
+  const current = await candidates(
+    db,
+    row.items.map((p) => p.spec),
+    actor,
+  );
+  check(JSON.stringify(current) === JSON.stringify(row.items), "changed");
+}
+
+// Read the queue and the current selection under the same decision lock.
+// Do not include evidence hashes, author IDs or visit records in the response.
+export function desk(db, actor) {
+  return transaction(db, actor, false, async (head, reviewer) => {
+    const generation = head?.seq ?? 0;
+    const active = head?.action === "approve" ? head.proposal : null;
+    const current = (
+      await db.query(
+        `
+      select item->>'id' id, item->>'spec' spec, m.id is null as hidden
+      from handoff.proposals p cross join lateral jsonb_array_elements(p.items) i(item)
+      left join handoff.member_catalogue m on m.id=i.item->>'id'
+      where p.id=$1 order by item->>'spec'`,
+        [active],
+      )
+    ).rows;
+    const pending = (
+      await db.query(
+        `
+      select p.id, p.created_at, p.author=$1 as own, r.code as author, p.base<>$2 as stale,
+        jsonb_array_length(p.items) as products, count(*) over()::int as total
+      from handoff.proposals p left join handoff.reviewers r on r.id=p.author
+      where not exists(select from handoff.events e where e.proposal=p.id)
+      order by (p.base=$2) desc, p.created_at desc, p.id limit 100`,
+        [actor, generation],
+      )
+    ).rows;
+    const history = (
+      await db.query(`
+      select e.seq,e.action,e.reason,e.recorded_at,r.code as reviewer,
+        e.proposal,jsonb_array_length(p.items) as products
+      from handoff.events e join handoff.proposals p on p.id=e.proposal
+      left join handoff.reviewers r on r.id=e.actor
+      order by e.seq desc limit 50`)
+    ).rows;
+    const options = (
+      await db.query("select item - 'proof' as product from handoff.candidates order by spec limit 2001")
+    ).rows;
+    const publishers = (
+      await db.query("select count(*)::int n from handoff.reviewers where publisher and id<>$1", [actor])
+    ).rows[0].n;
+    return {
+      generation,
+      active,
+      current,
+      pending,
+      history,
+      publishers,
+      publisher: reviewer.publisher,
+      overflow: options.length > 2000,
+      products: options.slice(0, 2000).map((o) => o.product),
+    };
   });
 }

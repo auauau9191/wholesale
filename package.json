@@ -17,6 +17,7 @@
     "qa": "node scripts/qa/check.mjs",
     "marks": "python3 scripts/gen-marks.py",
     "build:field": "node scripts/build-field.mjs",
+    "warehouse:hold": "node scripts/qa/legacy-hold.mjs",
     "warehouse:reconcile": "node scripts/qa/warehouse-legacy.mjs",
     "test:expansion": "npm run build:field && node scripts/qa/field.mjs --wrangler --expansion --pilot --restore",
     "test:pilot": "npm run build:field && node scripts/qa/field.mjs --wrangler --pilot --restore",

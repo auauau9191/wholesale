@@ -10,12 +10,28 @@ export const stages = [
   "storefront build",
   "field build",
   "disposable PostgreSQL",
+  "legacy quarantine and rollback",
   "field, warehouse, pilot, expansion and restore",
   "local private object storage",
-  "reviewed catalogue handoff",
+  "reviewed catalogue and recovery",
   "member privacy, orders and page checks",
   "disabled preview and existing member pages",
 ];
+// Any change to the preserved source fixtures needs a fresh reconciliation review.
+export const legacyBaseline = {
+  fingerprint: "f323eded23bf7b76abf0d0b1cea31b7ea11062532066bc7960b950eccc5a2612",
+  records: 534,
+  units: 392,
+  shared: 33,
+  unresolved: 376,
+  incomplete: 16,
+  released: 0,
+};
+export const recoveryBaseline = {
+  approved: { visible: 360, rollback: 0 },
+  withdrawn: { visible: 0, rollback: 359 },
+};
+
 export const screens = {
   preview: [
     "home",
@@ -32,7 +48,7 @@ export const screens = {
     "tracking",
     "samples",
   ],
-  handoff: ["handoff", "handoff-product", "handoff-withdrawn"],
+  handoff: ["handoff", "handoff-product", "handoff-withdrawn", "prepare", "review", "queue", "decisions"],
   expansion: ["browse", "category", "supplier"],
 };
 const widths = [360, 390, 768, 1024, 1440, 1920, 2560];
@@ -101,12 +117,20 @@ export function verifyRelease(report, revision, read, stat) {
     assert.equal(step.status, "passed", "A release step was incomplete");
     assert.ok(Number.isFinite(step.seconds) && step.seconds >= 0, "Missing step duration");
   }
+  assert.deepEqual(
+    report.legacy,
+    legacyBaseline,
+    "Recheck the preserved records and evidence before release",
+  );
+  assert.deepEqual(report.recovery, recoveryBaseline, "Unproven catalogue recovery or rollback");
   const verified = browserEvidence(report.started, report.finished, read, stat);
   assert.deepEqual(report.browser, verified, "Browser evidence changed after the release run");
   return [
     "## Isolated release checks passed",
     "",
     "- Tested commit `" + revision + "`",
+    "- Held all " + report.legacy.records + " source records. Released no inventory.",
+    "- Restored the approved and withdrawn catalogues. Tested withdrawal and fresh approval on copies.",
     "- All " + stages.length + " steps passed on a clean checkout. The temporary cluster was removed.",
     "- " +
       verified.views +

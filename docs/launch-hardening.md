@@ -25,7 +25,7 @@ The runner refuses local `.env` and `.dev.vars` files in the root and field dire
 | `npm run test:release` | Lint, unit tests, both builds and all field and member tests |
 | `npm run verify:release` | Validate the latest full run against this clean Git checkout, the saved browser reports and the screenshots |
 | `npm run test:release -- --field` | Lint, unit tests, field build, visit capture, warehouse, order pilot, expansion, PostgreSQL restore, simulated private R2 storage |
-| `npm run test:handoff` | Lint, unit tests, storefront build, independent catalogue review, live eligibility checks and withdrawal |
+| `npm run test:handoff` | Lint, unit tests, storefront build, legacy quarantine, staff review, live eligibility checks, withdrawal and two catalogue restores |
 | `npm run test:release -- --members` | Lint, unit tests, storefront build, catalogue handoff, scoped member and public reads, account linking, existing member pages, preview on and off |
 
 Read `qa-report/release-all.json` for the full run. Subsets write `release-field.json`, `release-members.json` or `release-handoff.json`. Check `status`, `cleanedUp`, the Git revision, `localChanges` and the per-step results. Repeat on the clean candidate commit before release. A failed step stops the run. A stale running report, cleanup failure or subset alone leaves the full result unconfirmed. If a machine stopped mid-run, confirm the cluster belongs to that run before stopping it. Never point the underlying field harness at a shared cluster.
@@ -38,9 +38,9 @@ The isolated GitHub workflow targets review-ready pull requests into `main` or `
 
 Open **Actions → Isolated release checks** and match the run to the requested commit. For a pull request, the tested revision is the merge commit that GitHub checks out. Inspect the `synthetic` job, including the verification and upload steps. The `release-summary` artifact contains only `release-all.json`. The job summary lists the tested revision and coverage totals. Browser images and raw logs are excluded from the artifact.
 
-Verification checks the eleven required stages in order, the Git revision, a clean tree and successful cluster cleanup. It checks all three browser reports from this run, including the expected 19 page states, 133 nonempty screenshots, 38 accessibility scans and link counts. Missing or stale files, recorded failures and serious or critical accessibility findings fail the job. Other automated findings are counted for review. The report verifier runs on the same machine while the original browser files still exist. It cannot reconstruct those files from the downloaded summary.
+Verification checks the twelve required stages in order, the Git revision, a clean tree and successful cluster cleanup. It checks all three browser reports from this run, including the expected 23 page states, 161 nonempty screenshots, 46 accessibility scans and link counts. Missing or stale files, recorded failures and serious or critical accessibility findings fail the job. Other automated findings are counted for review. The report verifier runs on the same machine while the original browser files still exist. It cannot reconstruct those files from the downloaded summary.
 
-If a run fails, inspect the first failed step. A setup failure can occur before a report exists. Reproduce with the relevant subset, then rerun both commands on the clean candidate. Keep the last deployed version in place until the new candidate passes and the operational checks below are complete.
+The [release procedure](release-operations.md) covers the preservation manifest, operational alerts and rollback. If a run fails, inspect the first failed step. A setup failure can occur before a report exists. Reproduce with the relevant subset, then rerun both commands on the clean candidate. Keep the last deployed version in place until the new candidate passes and the operational checks below are complete.
 
 ## Privacy boundaries
 

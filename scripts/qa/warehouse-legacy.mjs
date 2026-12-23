@@ -4,31 +4,43 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
-function records(source) {
-  const rows = { sample_unit: [], spec_revision: [] };
+export function records(source) {
+  const rows = {
+    sample_unit: [],
+    spec_revision: [],
+    product: [],
+    hub: [],
+    category: [],
+    supplier: [],
+    app_settings: [],
+    container: [],
+  };
   for (const line of source.split(/\r?\n/)) {
-    if (!/^\s*insert into public\.(sample_unit|spec_revision)\b/i.test(line)) continue;
+    if (!line.trim() || line.startsWith("--") || ["begin;", "commit;"].includes(line)) continue;
     const match =
-      /^insert into public\.(sample_unit|spec_revision) \(([^)]+)\) values \((.+)\)(?: on conflict \(id\) do nothing)?;$/.exec(
+      /^insert into public\.([a-z_]+) \(([^)]+)\) values \((.+)\)(?: on conflict \(id\) do nothing)?;$/.exec(
         line,
       );
-    assert.ok(match, "Unexpected snapshot format");
+    assert.ok(match && Object.hasOwn(rows, match[1]), "Unexpected snapshot format");
     const columns = match[2].replaceAll('"', "").split(", ");
-    const tokens = match[3].match(/'(?:''|[^'])*'|true|false|null|-?\d+(?:\.\d+)?/g);
+    assert.ok(
+      new Set(columns).size === columns.length && columns.every((k) => /^[a-z_][a-z_0-9]*$/.test(k)),
+      "Unexpected snapshot columns",
+    );
+    const tokens = match[3].match(/'(?:''|[^'])*'(?:::jsonb)?|true|false|null|-?\d+(?:\.\d+)?/g);
     assert.ok(
       tokens && tokens.join(", ") === match[3] && columns.length === tokens.length,
       "Unexpected snapshot value",
     );
     const row = Object.fromEntries(
       columns.map((k, i) => {
-        const v = tokens[i];
+        const v = tokens[i].replace(/::jsonb$/, "");
         return [k, v === "null" ? null : v.startsWith("'") ? v.slice(1, -1).replaceAll("''", "'") : v];
       }),
     );
-    assert.ok(
-      row.is_demo === "true" && row.product_id && row.revision,
-      "Expected demo rows with product and revision",
-    );
+    assert.equal(tokens[columns.indexOf("is_demo")], "true", "Expected demo rows");
+    if (["sample_unit", "spec_revision"].includes(match[1]))
+      assert.ok(row.product_id && row.revision, "Expected product and revision");
     // Match column defaults from supabase/schema.sql only for omitted values.
     if (match[1] === "sample_unit") {
       if (!("is_master" in row)) row.is_master = "false";

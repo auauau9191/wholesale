@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserEvidence, screens, stages, verifyRelease } from "./release-evidence.mjs";
+import {
+  legacyBaseline,
+  recoveryBaseline,
+  browserEvidence,
+  screens,
+  stages,
+  verifyRelease,
+} from "./release-evidence.mjs";
 
 const revision = "a".repeat(40);
 const started = "2026-12-20T02:00:00Z",
@@ -25,6 +32,8 @@ function read(path) {
 }
 const full = {
   revision,
+  legacy: legacyBaseline,
+  recovery: recoveryBaseline,
   suite: "all",
   started,
   finished,
@@ -32,13 +41,13 @@ const full = {
   status: "passed",
   cleanedUp: true,
   steps: stages.map((name) => ({ name, status: "passed", seconds: 1 })),
-  browser: { views: 19, screenshots: 133, linkChecks: 38, accessibilityScans: 38, violations: 0 },
+  browser: { views: 23, screenshots: 161, linkChecks: 46, accessibilityScans: 46, violations: 0 },
 };
 
 test("a complete release summary contains only verified totals and the tested revision", () => {
   const summary = verifyRelease(full, revision, read, stat);
   assert.ok(summary.includes(revision));
-  assert.match(summary, /19 views, 133 screenshots/);
+  assert.match(summary, /23 views, 161 screenshots/);
   assert.doesNotMatch(summary, /\.png|\.html|127\.0\.0\.1/);
 });
 
@@ -46,6 +55,9 @@ test("subsets, changed checkouts, stale revisions, incomplete steps and failed c
   for (const patch of [
     { suite: "members" },
     { revision: "b".repeat(40) },
+    { legacy: { ...legacyBaseline, released: 1 } },
+    { legacy: { ...legacyBaseline, fingerprint: "drift" } },
+    { recovery: { approved: recoveryBaseline.approved } },
     { localChanges: true },
     { cleanedUp: false },
     { status: "running" },
@@ -80,4 +92,19 @@ test("a stale or missing browser check and failed accessibility checks cannot be
     );
   for (const change of [{ size: 0 }, { mtimeMs: 0 }, { isFile: () => false }])
     assert.throws(() => browserEvidence(started, finished, read, () => ({ ...stat(), ...change })));
+});
+
+import { failureAlerts } from "./release-alerts.mjs";
+test("operational alerts are actionable and never echo untrusted output", () => {
+  assert.deepEqual(failureAlerts(full), []);
+  const report = {
+    status: "failed",
+    steps: [{ name: "PRIVATE sample", status: "failed" }],
+    cleanedUp: false,
+  };
+  assert.equal(failureAlerts(report).length, 2);
+  assert.doesNotMatch(failureAlerts(report).join(" "), /PRIVATE/);
+  report.cleanedUp = true;
+  report.steps[0].name = "reviewed catalogue and recovery";
+  assert.match(failureAlerts(report)[0], /publication closed/);
 });

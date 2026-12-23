@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-async function inventory(db, schema = "field") {
-  assert.ok(["field", "warehouse", "pilot", "expansion"].includes(schema));
+export async function inventory(db, schema = "field") {
+  assert.ok(["field", "warehouse", "pilot", "expansion", "handoff"].includes(schema));
   const { rows } = await db.query("select tablename from pg_tables where schemaname=$1 order by tablename", [
     schema,
   ]);

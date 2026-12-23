@@ -119,3 +119,23 @@ test("disabled, signed out, ambiguous, non-demo and unpaid identities never reac
   assert.equal(await bad.json(), null);
   assert.equal(calls, 1);
 });
+
+import { publicationResponse } from "../../src/lib/publication.server.js";
+test("review API stays closed with missing flags or a non-rehearsal database", async () => {
+  const request = new Request("https://example.test/api/publication");
+  let calls = 0;
+  const unexpected = () => {
+    calls++;
+    throw new Error("PRIVATE");
+  };
+  for (const [enabled, url, status] of [
+    [false, member, 404],
+    [true, member.replace("127.0.0.1", "example.test"), 503],
+  ]) {
+    const result = await publicationResponse(request, enabled, url, unexpected, unexpected);
+    assert.equal(result.status, status);
+    assert.equal(await result.json(), null);
+    assert.match(result.headers.get("cache-control"), /no-store/);
+  }
+  assert.equal(calls, 0);
+});
