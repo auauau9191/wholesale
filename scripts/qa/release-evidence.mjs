@@ -15,6 +15,7 @@ export const stages = [
   "local private object storage",
   "reviewed catalogue and recovery",
   "member privacy, orders and page checks",
+  "installation, requests, updates and barcode photos",
   "disabled preview and existing member pages",
 ];
 // Any change to the preserved source fixtures needs a fresh reconciliation review.
@@ -49,6 +50,7 @@ export const screens = {
     "samples",
   ],
   handoff: ["handoff", "handoff-product", "handoff-withdrawn", "prepare", "review", "queue", "decisions"],
+  platforms: ["deletion", "support-request", "updates", "shipping", "scan"],
   expansion: ["browse", "category", "supplier"],
 };
 const widths = [360, 390, 768, 1024, 1440, 1920, 2560];

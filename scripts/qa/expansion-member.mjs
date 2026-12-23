@@ -6,7 +6,7 @@ import { preparePreview, exercisePreview } from "./member-preview.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
@@ -15,7 +15,8 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
-const workspace = process.argv.includes("--workspace");
+const platforms = process.argv.includes("--platforms");
+const workspace = platforms || process.argv.includes("--workspace");
 const handoff = process.argv.includes("--handoff");
 const preview = workspace || handoff || process.argv.includes("--preview");
 const port = workspace ? 4264 : 4216;
@@ -111,6 +112,7 @@ try {
     if (preview) {
       identity = await preparePreview(db, records, user);
       if (workspace) {
+        await db.query(readFileSync("supabase/migrations/202612230001_account_requests.sql","utf8"));
         await db.query(`insert into public.member_profile (user_email,business_name,plan)
           values ('legacy@example.test','Pending business','annual');
           update public."order" set status='deposit_pending', timeline='[]' where order_no='WS-1041'`);
@@ -140,6 +142,7 @@ try {
       "--var",
       "VITE_SUPABASE_URL:" + (preview ? "http://127.0.0.1:" + identity.address().port : origin),
       ...(preview ? ["--var", "LOTWISE_MEMBER_PREVIEW:1", "--var", "VITE_SUPABASE_ANON_KEY:fixture"] : []),
+      ...(workspace ? ["--var","LOTWISE_REQUESTS:1"] : []),
       ...(handoff ? ["--var", "LOTWISE_HANDOFF_PREVIEW:1", "--var", "LOTWISE_REVIEW_DESK:1"] : []),
       "--persist-to",
       persist,
@@ -249,7 +252,10 @@ try {
       ),
     user,
   );
-  if (workspace) {
+  if (platforms) {
+    const {exercisePlatforms}=await import("./platforms.mjs");
+    await exercisePlatforms({browser,page,origin,capture});
+  } else if (workspace) {
     const { exerciseWorkspace } = await import("./workspace.mjs");
     await exerciseWorkspace(context, origin, identity, capture);
   } else if (handoff) await exerciseHandoff(page, origin, capture, release);
@@ -305,7 +311,7 @@ try {
       "--paths",
       [...snapshots.keys()].join(","),
       "--out",
-      workspace ? "qa-report/gate-workspace" : handoff
+      platforms ? "qa-report/gate-member-platforms" : workspace ? "qa-report/gate-workspace" : handoff
         ? "qa-report/gate-member-handoff"
         : preview
           ? "qa-report/gate-member-preview"

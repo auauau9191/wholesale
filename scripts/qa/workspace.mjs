@@ -15,6 +15,8 @@ const member = [
   "/orders/new",
   "/compare",
   "/account",
+  "/updates",
+  "/scan",
 ];
 const admin = [
   "",
@@ -33,6 +35,7 @@ const admin = [
   "/supplier-pipeline",
   "/supplier-payouts",
   "/settings",
+  "/requests",
   "/dispatch-labels",
   "/commission-statement",
 ].map((suffix) => "/admin" + suffix);

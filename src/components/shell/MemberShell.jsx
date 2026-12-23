@@ -8,6 +8,8 @@ const NAV = [
   { to: "/samples", label: "Samples" },
   { to: "/orders", label: "Orders" },
   { to: "/compare", label: "Compare" },
+  { to: "/updates", label: "Updates" },
+  { to: "/scan", label: "Scan a label" },
 ];
 
 const BOTTOM = [
@@ -41,6 +43,7 @@ export default function MemberShell({ profile, children }) {
       >
         Account
       </Link>
+      <a href="/support" className="block py-2 underline">Support</a>
       <button
         type="button"
         onClick={() => logout()}

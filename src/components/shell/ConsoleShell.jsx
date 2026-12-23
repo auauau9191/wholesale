@@ -20,6 +20,7 @@ const NAV = [
   { to: "/admin/orders", labelKey: "nav.orders" },
   { to: "/admin/supplier-payouts", labelKey: "nav.payouts", adminOnly: true },
   { to: "/admin/categories", labelKey: "nav.categories", adminOnly: true },
+  { to: "/admin/requests", labelKey: "nav.accountRequests", adminOnly: true },
   { to: "/admin/settings", labelKey: "nav.settings", adminOnly: true },
 ];
 

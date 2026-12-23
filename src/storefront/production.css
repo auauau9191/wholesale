@@ -31,3 +31,5 @@
   .js [data-lift]:not(.hero__body) > *, .js .proof__names li { opacity: 1; transform: none; }
   ::view-transition-group(*) { animation: none; }
 }
+.foot .foot__help { grid-column:1/-1; gap:4px 24px; border-top:1px solid #ffffff60; padding-top:12px; margin-top:20px; }
+.foot .foot__help a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:4px; }

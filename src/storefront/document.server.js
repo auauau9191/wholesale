@@ -153,11 +153,13 @@ ${body}
     <a class="link" href="${link("questions")}">Questions</a>
   </nav>
   <p class="r">© 2026 Lotwise</p>
+  <nav class="foot__help" aria-label="Lotwise help"><a href="/install">Install Lotwise</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/delete-account">Delete account</a></nav>
   <div class="foot__word" aria-hidden="true"><span>Lotwise</span><canvas></canvas></div>
   <p class="foot__note">The name above is drawn in 3,000 dots, one for each unit in a large run. Move across it.</p>
 </footer>
 <script type="application/json" id="estimates">${JSON.stringify(estimates).replaceAll("<", "\\u003c")}</script>
 <script src="/lotwise/vendor/lottie_light.min.js" defer></script>
+<script defer src="/install.js"></script>
 <script src="/lotwise/site.js" type="module"></script>
 <script src="/lotwise/scenes.js" type="module"></script>
 </body></html>`;

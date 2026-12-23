@@ -7,6 +7,7 @@ export function AuthLayout({ title, subtitle, footer, children }) {
         <h1>{title}</h1>
         {subtitle && <p className="mt-3">{subtitle}</p>}
         <div className="access-sheet">{children}</div>
+        <nav aria-label="Account help" className="flex flex-wrap gap-x-5 mt-5 underline"><a className="py-3" href="/support">Support</a><a className="py-3" href="/privacy">Privacy</a><a className="py-3" href="/install">Install Lotwise</a></nav>
         {footer && <p className="mt-6">{footer}</p>}
       </div>
       <figure className="access-photo">

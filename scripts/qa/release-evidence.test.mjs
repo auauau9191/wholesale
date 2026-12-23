@@ -41,13 +41,13 @@ const full = {
   status: "passed",
   cleanedUp: true,
   steps: stages.map((name) => ({ name, status: "passed", seconds: 1 })),
-  browser: { views: 23, screenshots: 161, linkChecks: 46, accessibilityScans: 46, violations: 0 },
+  browser: { views: 28, screenshots: 196, linkChecks: 56, accessibilityScans: 56, violations: 0 },
 };
 
 test("a complete release summary contains only verified totals and the tested revision", () => {
   const summary = verifyRelease(full, revision, read, stat);
   assert.ok(summary.includes(revision));
-  assert.match(summary, /23 views, 161 screenshots/);
+  assert.match(summary, /28 views, 196 screenshots/);
   assert.doesNotMatch(summary, /\.png|\.html|127\.0\.0\.1/);
 });
 

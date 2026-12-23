@@ -21,6 +21,7 @@
     "errorNote": "Birazdan yeniden deneyin."
   },
   "nav": {
+    "accountRequests": "Hesap talepleri",
     "overview": "Genel bakış",
     "pipeline": "Tedarikçi hattı",
     "suppliers": "Tedarikçiler",

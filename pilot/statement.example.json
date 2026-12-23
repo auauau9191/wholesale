@@ -1,0 +1,33 @@
+{
+  "expected": [
+    {
+      "id": "DEMO-1",
+      "ref": "ORD-1",
+      "party": "BUYER-A",
+      "currency": "AUD",
+      "kind": "deposit",
+      "cents": 7500
+    },
+    { "id": "DEMO-2", "ref": "ORD-1", "party": "BUYER-A", "currency": "AUD", "kind": "refund", "cents": 7500 }
+  ],
+  "observed": [
+    {
+      "id": "DEMO-2",
+      "ref": "ORD-1",
+      "party": "BUYER-A",
+      "currency": "AUD",
+      "kind": "refund",
+      "cents": 7500,
+      "status": "settled"
+    },
+    {
+      "id": "DEMO-1",
+      "ref": "ORD-1",
+      "party": "BUYER-A",
+      "currency": "AUD",
+      "kind": "deposit",
+      "cents": 7500,
+      "status": "settled"
+    }
+  ]
+}

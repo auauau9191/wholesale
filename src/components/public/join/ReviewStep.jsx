@@ -31,6 +31,7 @@ export default function ReviewStep({ planName, planPrice, form, sampleFee, terms
         </ul>
       </div>
 
+      <p className="mt-4"><a href="/terms" className="underline" target="_blank" rel="noreferrer">Membership and sample rules</a> · <a href="/privacy" target="_blank" className="underline" rel="noreferrer">Privacy</a></p>
       <label className="mt-6 flex min-h-[44px] cursor-pointer items-start gap-3">
         <input
           type="checkbox"

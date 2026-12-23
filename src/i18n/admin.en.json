@@ -21,6 +21,7 @@
     "errorNote": "Try again in a moment."
   },
   "nav": {
+    "accountRequests": "Account requests",
     "overview": "Overview",
     "pipeline": "Supplier pipeline",
     "suppliers": "Suppliers",
