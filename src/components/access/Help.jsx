@@ -1,21 +1,25 @@
+import { useReleaseFeatures } from "@/services/releaseFeatures";
 import { useEffect, useState } from "react";
 import "./help.css";
 
 const links = {
   install: "Install Lotwise",
   support: "Support",
-  privacy: "Privacy",
+  privacy: "Your data",
   terms: "Terms",
   "delete-account": "Delete account",
 };
 export function HelpLinks({ current }) {
+  const { requests, draftTerms } = useReleaseFeatures();
   return (
     <nav className="lw-help-links" aria-label="Help and account controls">
-      {Object.entries(links).map(([slug, title]) => (
-        <a key={slug} href={"/" + slug} aria-current={slug === current ? "page" : undefined}>
-          {title}
-        </a>
-      ))}
+      {Object.entries(links)
+        .filter(([slug]) => (slug !== "delete-account" || requests) && (slug !== "terms" || draftTerms))
+        .map(([slug, title]) => (
+          <a key={slug} href={"/" + slug} aria-current={slug === current ? "page" : undefined}>
+            {title}
+          </a>
+        ))}
     </nav>
   );
 }

@@ -22,7 +22,6 @@ export const Route = createFileRoute("/privacy")({
         <p>
           Sample decisions, credits, orders, payment references and shipment events help the team fulfil
           requests, reconcile orders and resolve issues. Authorised staff can review records for these tasks.
-          Support messages are visible to the team handling your request.
         </p>
       </section>
       <section>
@@ -42,12 +41,10 @@ export const Route = createFileRoute("/privacy")({
         </p>
       </section>
       <section>
-        <h2>Access and removal</h2>
+        <h2>Account help</h2>
         <p>
-          Review your <a href="/account">account</a>, <a href="/support">request a correction</a> or{" "}
-          <a href="/delete-account">request account deletion</a>. Order, dispute and financial records may
-          need to be retained separately. This page describes the current preview. The final retention
-          schedule and operator disclosures are pending review.
+          Review your <a href="/account">account</a> or visit <a href="/support">Support</a>.
+          This guide describes current app features. The privacy policy and retention schedule are under review.
         </p>
       </section>
     </Help>

@@ -1,3 +1,4 @@
+import { useReleaseFeatures } from "@/services/releaseFeatures";
 import { useState } from "react";
 import { Outlet } from "@tanstack/react-router";
 import { useAuth } from "@/lib/AuthContext";
@@ -30,7 +31,10 @@ export default function ConsoleShell({ user }) {
   const { logout } = useAuth();
   const { t, lang } = useAdminT();
 
-  const nav = (user?.role === "admin" ? NAV : NAV.filter((item) => !item.adminOnly)).map((item) => ({
+  const { requests } = useReleaseFeatures();
+  const nav = (user?.role === "admin" ? NAV : NAV.filter((item) => !item.adminOnly))
+    .filter((item) => item.to !== "/admin/requests" || requests)
+    .map((item) => ({
     to: item.to,
     exact: item.exact,
     label: t(item.labelKey),

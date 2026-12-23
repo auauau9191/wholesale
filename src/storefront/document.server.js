@@ -153,7 +153,7 @@ ${body}
     <a class="link" href="${link("questions")}">Questions</a>
   </nav>
   <p class="r">© 2026 Lotwise</p>
-  <nav class="foot__help" aria-label="Lotwise help"><a href="/install">Install Lotwise</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/delete-account">Delete account</a></nav>
+  <nav class="foot__help" aria-label="Lotwise help"><a href="/install">Install Lotwise</a><a href="/support">Support</a><a href="/privacy">Your data</a></nav>
   <div class="foot__word" aria-hidden="true"><span>Lotwise</span><canvas></canvas></div>
   <p class="foot__note">The name above is drawn in 3,000 dots, one for each unit in a large run. Move across it.</p>
 </footer>

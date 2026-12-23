@@ -1,3 +1,4 @@
+import { useReleaseFeatures } from "@/services/releaseFeatures";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useAdminT } from "@/lib/adminI18n";
 import PageHead from "@/components/shell/PageHead";
@@ -11,6 +12,8 @@ export const Route = createFileRoute("/_authed/admin/requests")({
 });
 function StaffRequests() {
   const { t, lang } = useAdminT();
+  const { requests } = useReleaseFeatures();
+  if (!requests) return <PageHead title={t("nav.accountRequests")} note={t("inbox.paused")} />;
   return (
     <div className="lw-help-content">
       <PageHead title={t("nav.accountRequests")} note={t("inbox.note")} />

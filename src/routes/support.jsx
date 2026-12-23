@@ -1,19 +1,24 @@
+import { useReleaseFeatures } from "@/services/releaseFeatures";
 import { createFileRoute } from "@tanstack/react-router";
 import { Help } from "@/components/access/Help";
 import Requests from "@/components/access/Requests";
 export const Route = createFileRoute("/support")({
   head: () => ({ meta: [{ title: "How can we help? · Lotwise" }] }),
-  component: () => (
+  component: Support,
+});
+function Support() {
+  const { requests } = useReleaseFeatures();
+  return (
     <Help
       slug="support"
       title="How can we help?"
-      note="Find a sample, check a delivery or ask the Lotwise team."
+      note="Find a sample, check a delivery or recover access to your account."
     >
       <section>
         <h2>Account access</h2>
         <p>
           <a href="/forgot-password">Reset your password</a> or <a href="/login">sign in</a> to check your
-          membership. You can also <a href="/delete-account">request account deletion</a>.
+          membership.
         </p>
       </section>
       <section>
@@ -24,7 +29,7 @@ export const Route = createFileRoute("/support")({
           after a lost connection.
         </p>
       </section>
-      <Requests />
+      {requests && <Requests />}
     </Help>
-  ),
-});
+  );
+}

@@ -1,5 +1,6 @@
 {
   "inbox": {
+    "paused": "Online account requests are currently closed.",
     "attention": "Account requests awaiting review · {waiting} total, {deletions} for deletion",
     "note": "Review support messages and deletion requests. Replies appear on the member’s support page.",
     "deletion": "Account deletion",

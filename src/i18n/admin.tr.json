@@ -1,5 +1,6 @@
 {
   "inbox": {
+    "paused": "Çevrimiçi hesap talepleri şu anda kapalı.",
     "attention": "İnceleme bekleyen hesap talepleri · Toplam {waiting}, silme talebi {deletions}",
     "note": "Destek mesajlarını ve hesap silme taleplerini inceleyin. Yanıtlar üyenin destek sayfasında görünür.",
     "deletion": "Hesap silme",

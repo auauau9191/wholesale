@@ -1,9 +1,26 @@
+import { useReleaseFeatures } from "@/services/releaseFeatures";
 import { createFileRoute } from "@tanstack/react-router";
 import { Help } from "@/components/access/Help";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({ meta: [{ title: "Membership and orders · Lotwise" }] }),
-  component: () => (
+  component: Terms,
+});
+function Terms() {
+  const { draftTerms } = useReleaseFeatures();
+  if (!draftTerms)
+    return (
+      <Help slug="terms" title="Membership and orders" note="The membership terms are under review.">
+        <section>
+          <h2>Help with your account</h2>
+          <p>
+            Check your <a href="/account">membership</a> or{" "}
+            <a href="/support">get help with an existing order</a>.
+          </p>
+        </section>
+      </Help>
+    );
+  return (
     <Help
       slug="terms"
       title="Membership and orders"
@@ -40,5 +57,5 @@ export const Route = createFileRoute("/terms")({
         </p>
       </section>
     </Help>
-  ),
-});
+  );
+}

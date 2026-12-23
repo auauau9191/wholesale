@@ -1,9 +1,30 @@
+import { useReleaseFeatures } from "@/services/releaseFeatures";
 import { createFileRoute } from "@tanstack/react-router";
 import { Help } from "@/components/access/Help";
 import Requests from "@/components/access/Requests";
 export const Route = createFileRoute("/delete-account")({
   head: () => ({ meta: [{ title: "Delete your account · Lotwise" }] }),
-  component: () => (
+  component: DeleteAccount,
+});
+function DeleteAccount() {
+  const { requests } = useReleaseFeatures();
+  if (!requests)
+    return (
+      <Help
+        slug="delete-account"
+        title="Account deletion"
+        note="Online deletion requests are currently unavailable."
+      >
+        <section>
+          <h2>Account help</h2>
+          <p>
+            Removing the app from a device leaves the account active. Visit <a href="/support">Support</a> for
+            help with signing in.
+          </p>
+        </section>
+      </Help>
+    );
+  return (
     <Help
       slug="delete-account"
       title="Delete your account"
@@ -23,5 +44,5 @@ export const Route = createFileRoute("/delete-account")({
       </section>
       <Requests deletion />
     </Help>
-  ),
-});
+  );
+}
