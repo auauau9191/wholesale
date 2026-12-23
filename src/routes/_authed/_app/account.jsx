@@ -1,3 +1,4 @@
+import { HelpLinks } from "@/components/access/Help";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import PageHead from "@/components/shell/PageHead";
@@ -43,6 +44,7 @@ function AccountPage() {
         />
       ) : null}
 
+      <HelpLinks />
       <CreditHistory credits={credits} balance={balance} loading={creditsLoading} />
     </div>
   );

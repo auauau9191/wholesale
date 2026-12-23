@@ -56,6 +56,7 @@ function RootDocument({ children }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <script defer src="/install.js" />
       </head>
       {/* data-react-root: the builder's preview bridge looks for #root and falls back to this. */}
       <body data-react-root="true">

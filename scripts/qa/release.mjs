@@ -165,6 +165,7 @@ try {
   }
   if (members && !handoffOnly) {
     await step("member privacy, orders and page checks", () => qa("expansion-member", "--preview"));
+    await step("installation, requests, updates and barcode photos", () => qa("expansion-member", "--platforms"));
     await step("disabled preview and existing member pages", async () => {
       await qa("expansion-member");
       report.browser = browserEvidence(report.started, new Date().toISOString());

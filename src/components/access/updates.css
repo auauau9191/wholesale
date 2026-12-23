@@ -1,0 +1,64 @@
+.lw-updates .lw-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 20px 0 0;
+}
+.lw-updates .lw-filter button {
+  background: #fff;
+  margin: 0;
+  min-height: 44px;
+}
+.lw-updates .lw-filter button[aria-pressed="true"] {
+  background: #15130f;
+  color: #ffd400;
+}
+.lw-updates ul {
+  border-top: 1px solid;
+  margin-top: 20px;
+}
+.lw-updates li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid #15130f77;
+  padding: 12px 0;
+}
+.lw-updates li a {
+  display: grid;
+  text-decoration: none;
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+}
+.lw-updates li a:hover {
+  text-decoration: underline;
+}
+.lw-updates li strong {
+  font-size: 22px;
+  font-weight: 600;
+}
+.lw-updates li > span {
+  font-size: 16px;
+}
+@media print {
+  .lw-rail,
+  .lw-bar,
+  .lw-shortcuts,
+  .lw-menu,
+  .lw-update-actions,
+  .lw-filter,
+  .lw-account-tools button {
+    display: none !important;
+  }
+  .lw-workspace {
+    background: #fff;
+  }
+  .lw-column {
+    width: 100%;
+  }
+  .lw-updates li {
+    break-inside: avoid;
+  }
+}

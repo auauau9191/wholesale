@@ -9,7 +9,7 @@ const common = {
   verifiedAt: z.iso.datetime({ offset: true }),
 };
 const currency = z.string().regex(/^[A-Z]{3}$/);
-const transfer = z.strictObject({
+export const transfer = z.strictObject({
   ...common,
   type: z.literal("transfer"),
   kind: z.enum(["deposit", "balance", "supplierDeposit", "supplierBalance", "refund", "recovery"]),

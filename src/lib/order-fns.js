@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { shipment } from "./memberOrders.server.js";
 import { historyScope } from "./memberHistory.server.js";
 import { singleRow } from "./catalogueEvidence.server.js";
 import { requireUser } from "@/lib/auth-middleware";
@@ -138,6 +139,20 @@ export const getMyOrder = createServerFn({ method: "GET" })
     const order = await singleRow(db.entities.Order, { ...scope, order_no: data.order_no });
     if (!order) return null;
     const [named] = await withProductNames(db, [order], scope.is_demo);
+    if (order.status === "shipped" && order.id && order.container_no && context.user.membership_active === true) {
+      try {
+        const profile = await singleRow(db.entities.MemberProfile, scope);
+        if (isMembershipActive(profile)) {
+          const legs = await context.getBase44().memberFreight(scope.is_demo, [order.id]);
+          if (legs.length === 1 && legs[0].id === order.id) {
+            named.shipment = shipment(order, legs[0], new Date().toISOString().slice(0, 10));
+          }
+        }
+      } catch (error) {
+        if ([401, 403].includes(error?.status)) throw error;
+        named.trackingUnavailable = true;
+      }
+    }
     return named;
   });
 

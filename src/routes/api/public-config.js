@@ -8,6 +8,8 @@ export const Route = createFileRoute("/api/public-config")({
       GET: () =>
         Response.json(
           {
+            requests: serverEnv("LOTWISE_REQUESTS") === "1",
+            draftTerms: serverEnv("LOTWISE_MEMBER_PREVIEW") === "1" && serverEnv("LOTWISE_POLICY_PREVIEW") === "1",
             url: serverEnv("VITE_SUPABASE_URL") ?? serverEnv("SUPABASE_URL") ?? null,
             key: serverEnv("VITE_SUPABASE_ANON_KEY") ?? serverEnv("SUPABASE_ANON_KEY") ?? null,
           },

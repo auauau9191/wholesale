@@ -2,6 +2,7 @@
 // Overview, Members, Sample inventory and Categories.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { serverEnv } from "@/lib/backend/client.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { fail } from "@/lib/samples.server";
 import { allRows, hubQuery, requireStaff } from "@/lib/console.server";
@@ -35,6 +36,8 @@ export const getOverview = createServerFn({ method: "GET" })
     const commissionRows = payouts.filter((p) => String(p.created_date).slice(0, 7) === month && p.stage === "balance");
     return {
       hub,
+      attention: context.user.role==="admin" && serverEnv("LOTWISE_REQUESTS")==="1"
+        ? await context.getBase44().requests("summary").catch(()=>({unavailable:true})) : null,
       counts: {
         active_members: members.filter((m) => m.status === "active").length,
         pending_members: members.filter((m) => m.status === "pending_review").length,

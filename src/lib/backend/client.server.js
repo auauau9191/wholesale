@@ -5,6 +5,7 @@ import { createConnection, entityApi, ENTITIES, httpError } from "@/lib/backend/
 import { matches, reduceRule, toQuery, USER_RULES } from "@/lib/backend/rules";
 import { userRecord } from "@/lib/backend/accountIdentity.server";
 import { memberFreight } from "@/lib/backend/memberFreight.server";
+import { requests } from "./requests.server";
 import { sendEmail } from "@/lib/backend/email.server";
 
 export function serverEnv(name) {
@@ -145,6 +146,7 @@ export function createClientFromRequest(request) {
       },
     },
     entities: scopedEntities,
+    requests: async action => requests(service.conn, await me(), action),
     memberFreight: async (demo, ids) => memberFreight(service.conn, await me(), demo, ids),
     integrations: service.integrations,
     asServiceRole: { entities: service.entities, integrations: service.integrations, aiGateway: service.aiGateway },

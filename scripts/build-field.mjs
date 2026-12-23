@@ -12,6 +12,9 @@ await build({
   build: { outDir: "../dist/field", emptyOutDir: true },
 });
 const root = "dist/field/";
+for (const file of ["apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
+  writeFileSync(root + file, readFileSync("public/icons/" + file));
+}
 writeFileSync(root + "OFL.txt", readFileSync("node_modules/@fontsource/stix-two-text/LICENSE"));
 const files = readdirSync(root, { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())

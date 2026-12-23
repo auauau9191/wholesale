@@ -1,3 +1,4 @@
+import { HelpLinks } from "@/components/access/Help";
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import MemberShell from "@/components/shell/MemberShell";
 import MembershipPending from "@/components/public/MembershipPending";
@@ -22,11 +23,11 @@ function MemberArea() {
     content = <DataBlock state="loading" />;
   } else if (!isMembershipActive(profile)) {
     content = (
-      <MembershipPending
+      <><MembershipPending
         variant="app"
         profile={profile}
         price={planPriceAud(settings, profile?.plan)}
-      />
+      /><HelpLinks /></>
     );
   } else {
     content = <Outlet />;

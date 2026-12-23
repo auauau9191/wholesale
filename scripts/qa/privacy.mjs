@@ -38,7 +38,17 @@ export async function storefrontPrivacy(origin, preview) {
   const config = await fetch(origin + "/api/public-config");
   assert.equal(config.status, 200);
   assert.match(config.headers.get("cache-control"), /public, max-age=300/);
-  await config.arrayBuffer();
+  const publicSettings = await config.json();
+  assert.equal(publicSettings.requests, false);
+  assert.equal(publicSettings.draftTerms, false);
+  for (const path of ["/support", "/terms", "/delete-account", "/privacy"]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200);
+    assert.doesNotMatch(
+      await response.text(),
+      /I want Lotwise to delete|Send request|Final business terms are pending approval|href="\/terms"/,
+    );
+  }
   await checkPrivacy(origin, "/login", 200);
   await checkPrivacy(origin, "/reset-password?code=fixture", 200);
   const redirect = await checkPrivacy(origin, "/member-preview", 307);

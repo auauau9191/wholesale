@@ -18,7 +18,8 @@ function finding(orders) {
 }
 
 function OrdersPage() {
-  const { data: orders, isLoading, error } = useQuery({ queryKey: ["my-orders"], queryFn: fetchMyOrders });
+  const { user } = Route.useRouteContext();
+  const { data: orders, isLoading, error } = useQuery({ queryKey: ["my-orders", user.id], queryFn: fetchMyOrders, gcTime: 0 });
 
   return (
     <div className="space-y-6">

@@ -1,5 +1,4 @@
 import { formatQty, formatUsd } from "@/lib/format";
-import { unitShort } from "@/lib/orderStatus";
 
 const ROUTE = {
   via_BNE: "Via our Brisbane hub",
@@ -14,10 +13,8 @@ export default function OrderSummary({ order }) {
       "Product · spec",
       `${order.product_id}${order.spec_revision ? `-${order.spec_revision}` : ""}`,
     ],
-    [
-      "Approved unit",
-      `${unitShort(order.approved_unit_id)}${order.sample_request_no ? ` · ${order.sample_request_no}` : ""}`,
-    ],
+    ...(order.approved_unit_short ? [["Approved unit", order.approved_unit_short]] : []),
+    ...(order.sample_request_no ? [["Sample request", order.sample_request_no]] : []),
     [
       "Quantity",
       `${formatQty(order.quantity)} units${order.unit_fob_usd == null ? "" : ` at ${formatUsd(order.unit_fob_usd)}`}`,

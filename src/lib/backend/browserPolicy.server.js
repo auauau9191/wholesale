@@ -16,7 +16,7 @@ const fields = new Map(
     SampleRequest:
       "request_no user_email product_id unit_id hub_code paid_with fee_aud status carrier tracking_number dispatched_on delivered_on decision decision_reason decision_notes decision_due",
     Order:
-      "order_no user_email product_id supplier_code spec_revision approved_unit_id sample_request_no colour quantity unit_fob_usd fx_rate goods_aud buyer_fee_aud inspection_aud total_aud deposit_aud balance_aud delivery_route container_no status inspection_attempts credits_granted timeline",
+      "order_no user_email product_id supplier_code spec_revision sample_request_no colour quantity unit_fob_usd fx_rate goods_aud buyer_fee_aud inspection_aud total_aud deposit_aud balance_aud delivery_route container_no status inspection_attempts credits_granted timeline",
     CreditLedger: "user_email change reason related_id sample_request_no",
     Hub: "hub_code name city state serves_states fallback_rank is_active",
     Category: "code name risk_tier sort_order is_live compliance_notes",
@@ -68,6 +68,10 @@ export function memberRecord(name, row) {
     if (!Object.hasOwn(row, key)) continue;
     const value = memberValue(name, key, row[key]);
     if (value !== undefined) result[key] = value;
+  }
+  if (name === "Order" && typeof row.approved_unit_id === "string") {
+    const tag = /^[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-(S[0-9]{2,6})$/.exec(row.approved_unit_id);
+    if (tag) result.approved_unit_short = tag[1];
   }
   if (name === "Supplier") {
     const day = new Date().toISOString().slice(0, 10);

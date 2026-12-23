@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   # Exercise this stacked draft without retargeting it or enabling a deployment.
   push:
-    branches: [phase6/launch-hardening, phase7/catalogue-handoff]
+    branches: [phase6/launch-hardening, phase7/catalogue-handoff, phase8/platform-release]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -44,6 +44,15 @@ jobs:
       - run: npm run test:release
       - name: Verify the tested revision, coverage and cleanup
         run: npm run verify:release
+      - name: Keep only the verified fixture previews and listing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Lotwise-synthetic-store-layouts
+          path: |
+            qa-report/store-drafts/index.json
+            qa-report/store-drafts/*.png
+          retention-days: 7
+          if-no-files-found: error
       - name: Keep the run summary
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
