@@ -8,15 +8,17 @@ import "./help.css";
 const topics = { deletion: "Account deletion", support: "Support", correction: "Data correction" };
 const statuses = { open: "Received", review: "Under review", withdrawn: "Withdrawn", answered: "Answered" };
 const active = (r) => ["open", "review"].includes(r.state);
-function Card({ row, queue, busy, send }) {
+function Card({ row, queue, busy, send, t, lang }) {
   const [reply, setReply] = useState("");
   return (
     <section>
       <h3 className="text-xl font-semibold">
-        {topics[row.topic]} · {statuses[row.state]}
+        {queue ? t("inbox." + row.topic) : topics[row.topic]} ·{" "}
+        {queue ? t("inbox." + row.state) : statuses[row.state]}
       </h3>
       <p>
-        {new Date(row.opened_at).toLocaleDateString("en-AU")} · Reference {row.id}
+        {new Date(row.opened_at).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-AU")} ·{" "}
+        {queue ? t("inbox.ref") : "Reference"} {row.id}
       </p>
       {queue && <p>{row.email}</p>}
       {row.body && <p>{row.body}</p>}
@@ -32,30 +34,25 @@ function Card({ row, queue, busy, send }) {
       )}
       {queue && row.state === "open" && (
         <button disabled={busy} onClick={() => send({ op: "review", id: row.id })}>
-          Start review
+          {t("inbox.start")}
         </button>
       )}
       {queue && row.state === "review" && row.topic !== "deletion" && row.assigned && (
         <>
           <label>
-            Response to the member
+            {t("inbox.reply")}
             <textarea value={reply} rows={3} maxLength={1000} onChange={(e) => setReply(e.target.value)} />
           </label>
           <button disabled={busy || !reply.trim()} onClick={() => send({ op: "answer", id: row.id, reply })}>
-            Post response
+            {t("inbox.post")}
           </button>
         </>
       )}
-      {queue && row.state === "review" && row.topic === "deletion" && (
-        <p>
-          Verify identity and resolve outstanding obligations before processing this request through the
-          approved removal procedure. This queue cannot erase data.
-        </p>
-      )}
+      {queue && row.state === "review" && row.topic === "deletion" && <p>{t("inbox.procedure")}</p>}
     </section>
   );
 }
-export default function Requests({ deletion = false, queue = false }) {
+export default function Requests({ deletion = false, queue = false, t, lang }) {
   const { user, isLoadingAuth, authError } = useAuth();
   const [topic, setTopic] = useState("support");
   const [message, setMessage] = useState("");
@@ -73,8 +70,13 @@ export default function Requests({ deletion = false, queue = false }) {
     queryFn: ({ signal }) => requestData(user.id, mode, signal),
     refetchOnMount: "always",
   });
-  if (authError) return <p role="alert">We couldn't check your account. Reload and try again.</p>;
-  if (isLoadingAuth) return <p>Checking your account…</p>;
+  if (authError)
+    return (
+      <p role="alert">
+        {queue ? t("inbox.unavailable") : "We couldn't check your account. Reload and try again."}
+      </p>
+    );
+  if (isLoadingAuth) return <p>{queue ? t("inbox.loading") : "Checking your account…"}</p>;
   if (!user)
     return (
       <div className="lw-help-band">
@@ -92,11 +94,17 @@ export default function Requests({ deletion = false, queue = false }) {
   if (list.isError)
     return (
       <div role="alert">
-        <p>We couldn’t load requests. Check again before submitting.</p>
-        <button onClick={() => list.refetch()}>Try again</button>
+        <p>{queue ? t("inbox.unavailable") : "We couldn’t load requests. Check again before submitting."}</p>
+        <button onClick={() => list.refetch()}>{queue ? t("inbox.refresh") : "Try again"}</button>
       </div>
     );
-  if (!list.data) return <p>Loading requests…</p>;
+  if (!list.data)
+    return (
+      <div role="status" className="py-4">
+        {queue ? t("inbox.loading") : "Loading requests…"}
+        <div aria-hidden="true" className="mt-4 bg-stone-200 h-20" />
+      </div>
+    );
   const rows = list.data.filter((r) => queue || deletion === (r.topic === "deletion"));
   const open = rows.some((r) => active(r) && r.topic === (deletion ? "deletion" : topic));
   async function send(command) {
@@ -105,12 +113,16 @@ export default function Requests({ deletion = false, queue = false }) {
     setResult("");
     try {
       const row = await requestData(user.id, command);
-      setResult(statuses[row.state] + " · Reference " + row.id);
+      setResult(
+        (queue ? t("inbox." + row.state) + " · " + t("inbox.ref") : statuses[row.state] + " · Reference") +
+          " " +
+          row.id,
+      );
       setMessage("");
       setConfirm(false);
       await list.refetch();
     } catch (error) {
-      setResult(error.message);
+      setResult(queue ? t("inbox.failed") : error.message);
     } finally {
       setBusy(false);
     }
@@ -170,20 +182,22 @@ export default function Requests({ deletion = false, queue = false }) {
         </section>
       )}
       <p role="status">{result}</p>
-      <h2>{queue ? "Open requests" : "Request history"}</h2>
+      <h2>{queue ? t("inbox.openList") : "Request history"}</h2>
       {queue && (
         <p role="status">
-          {rows.filter((r) => r.state === "open").length} awaiting review ·{" "}
-          {rows.filter((r) => r.state === "review").length} in review
-          {rows.length === 200 ? " · Showing the oldest 200 requests" : ""}
+          {t("inbox.counts", {
+            waiting: rows.filter((r) => r.state === "open").length,
+            review: rows.filter((r) => r.state === "review").length,
+          })}
+          {rows.length === 200 ? " · " + t("inbox.limited") : ""}
         </p>
       )}
       <button className="secondary" disabled={busy || list.isFetching} onClick={() => list.refetch()}>
-        Refresh
+        {queue ? t("inbox.refresh") : "Refresh"}
       </button>
-      {!rows.length && <p>No requests to show.</p>}
+      {!rows.length && <p>{queue ? t("inbox.empty") : "No requests to show."}</p>}
       {rows.map((row) => (
-        <Card key={row.id} row={row} queue={queue} send={send} busy={busy} />
+        <Card t={t} lang={lang} key={row.id} row={row} queue={queue} send={send} busy={busy} />
       ))}
     </div>
   );

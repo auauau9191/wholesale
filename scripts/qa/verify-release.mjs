@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, appendFileSync } from "node:fs";
 import { notifyFailure } from "./release-alerts.mjs";
+import { verifyDrafts } from "./store-previews.mjs";
 import { verifyRelease } from "./release-evidence.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -12,7 +13,7 @@ function main() {
   }
   assert.equal(git("status", "--porcelain"), "", "Checkout changed during the run");
   const report = JSON.parse(readFileSync("qa-report/release-all.json", "utf8"));
-  const summary = verifyRelease(report, revision);
+  const summary = verifyRelease(report, revision) + "\n- " + verifyDrafts(revision) + " synthetic store layouts verified. No signing or submission.";
   console.log(summary);
   if (process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");

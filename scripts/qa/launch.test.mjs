@@ -51,6 +51,8 @@ test("browser profile edits reject privileged changes, including mixed patches",
 });
 
 test("only buyer-facing order events, profile fields and nested product data survive", () => {
+  assert.deepEqual(memberRecord("Order", {approved_unit_id:"PC-CN014-0087-S07"}), {approved_unit_short:"S07"});
+  assert.deepEqual(memberRecord("Order", {approved_unit_id:"PRIVATE"}), {});
   const event = { status: "shipped", at: "2026-01-01T00:00:00Z" };
   assert.deepEqual(
     memberRecord("Order", {

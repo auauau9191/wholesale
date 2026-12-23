@@ -1,4 +1,27 @@
 {
+  "inbox": {
+    "attention": "İnceleme bekleyen hesap talepleri · Toplam {waiting}, silme talebi {deletions}",
+    "note": "Destek mesajlarını ve hesap silme taleplerini inceleyin. Yanıtlar üyenin destek sayfasında görünür.",
+    "deletion": "Hesap silme",
+    "support": "Destek",
+    "correction": "Veri düzeltme",
+    "open": "Alındı",
+    "review": "İnceleniyor",
+    "answered": "Yanıtlandı",
+    "ref": "Referans",
+    "start": "İncelemeye başla",
+    "reply": "Üyeye yanıt",
+    "post": "Yanıtı gönder",
+    "procedure": "Onaylı silme prosedürüne geçmeden önce kimliği doğrulayın ve açık yükümlülükleri kontrol edin. Bu ekrandan veri silinemez.",
+    "unavailable": "Hesap talepleri kontrol edilemedi. Tekrar deneyin.",
+    "loading": "Talepler yükleniyor…",
+    "refresh": "Yenile",
+    "failed": "Değişiklik kaydedilemedi. Yeniden denemeden önce listeyi yenileyin.",
+    "openList": "Açık talepler",
+    "counts": "İnceleme bekleyen {waiting} · İncelenen {review}",
+    "limited": "İlk 200 talep gösteriliyor",
+    "empty": "Gösterilecek talep yok."
+  },
   "common": {
     "language": "Dil",
     "signOut": "Çıkış yap",

@@ -84,6 +84,28 @@ export async function exercisePlatforms({ browser, page, origin, capture }) {
   await page.getByRole("button", { name: "Shipping", exact: true }).click();
   await page.locator(".lw-updates li a").first().waitFor();
   await capture("shipping", page);
+  // Exercise consent and refresh without contacting a push service or showing a system alert.
+  await page.evaluate(() => {
+    window.testAlerts = [];
+    Notification.requestPermission = async () => "granted";
+    navigator.serviceWorker.getRegistration = async () => ({
+      showNotification: async (title, options) => window.testAlerts.push({ title, options }),
+    });
+  });
+  await page.getByRole("button", { name: "Alert me on this page" }).click();
+  await page.getByText(/Alerts on while/).waitFor();
+  assert.equal(await page.evaluate(() => window.testAlerts.length), 0);
+  const changed = structuredClone(feed);
+  changed.items[0].detail = "Changed PRIVATE test shipment";
+  await page.route("**/api/updates", (route) => route.fulfill({ json: changed }));
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await page.waitForFunction(() => window.testAlerts.length === 1);
+  const alert = await page.evaluate(() => window.testAlerts[0]);
+  assert.equal(alert.title, "Lotwise");
+  assert.equal(alert.options.body, "There’s a new update in your account.");
+  assert.doesNotMatch(JSON.stringify(alert), /PRIVATE|WS-|REQ-|@/);
+  await page.getByRole("button", { name: "Turn off alerts" }).click();
+  await page.unroute("**/api/updates");
   await go("/scan");
   const input = page.getByLabel("Sample reference");
   await input.fill("OTHER-USER");

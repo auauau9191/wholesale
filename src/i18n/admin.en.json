@@ -1,4 +1,27 @@
 {
+  "inbox": {
+    "attention": "Account requests awaiting review · {waiting} total, {deletions} for deletion",
+    "note": "Review support messages and deletion requests. Replies appear on the member’s support page.",
+    "deletion": "Account deletion",
+    "support": "Support",
+    "correction": "Data correction",
+    "open": "Received",
+    "review": "Under review",
+    "answered": "Answered",
+    "ref": "Reference",
+    "start": "Start review",
+    "reply": "Response to the member",
+    "post": "Post response",
+    "procedure": "Verify identity and resolve outstanding obligations before processing this request through the approved removal procedure. This queue cannot erase data.",
+    "unavailable": "Couldn’t check account requests. Try again.",
+    "loading": "Loading requests…",
+    "refresh": "Refresh",
+    "failed": "Couldn’t save this change. Refresh the queue before trying again.",
+    "openList": "Open requests",
+    "counts": "{waiting} awaiting review · {review} in review",
+    "limited": "Showing the first 200 requests",
+    "empty": "No requests to show."
+  },
   "common": {
     "language": "Language",
     "signOut": "Sign out",

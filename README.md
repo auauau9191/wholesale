@@ -4,6 +4,8 @@ A members-only sourcing platform for Australian businesses buying from Chinese f
 
 **Promise: "See it. Touch it. Then order it."**
 
+For the Phase 8–14 [platform previews and store rehearsal](docs/platform-release.md), see the build matrix, disabled account-request migration, draft store listing and offline statement comparison.
+
 For the [release and rollback procedure](docs/release-operations.md), including the staff review desk, preservation of both legacy sources and recovery drills, start with the isolated release checks below.
 
 For the Phase 7 [catalogue handoff rehearsal](handoff/README.md), run `npm run test:handoff`. It uses synthetic staff decisions and a demo member on disposable local databases.

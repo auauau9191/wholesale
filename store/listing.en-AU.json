@@ -1,0 +1,13 @@
+{
+  "name": "Lotwise",
+  "subtitle": "Wholesale samples and orders",
+  "shortDescription": "Compare wholesale products, check sample labels and follow your orders.",
+  "description": "Lotwise helps Australian businesses explore wholesale products from China. Compare product details, review the samples you have received and follow order milestones in one place.\n\nCheck a sample label with a photo or enter its reference. Review your sample decisions and see shipping updates when they become available. Contact the team through the support page and return there to read replies.\n\nMember features require an active account and internet access. Shipping estimates may change. The catalogue and availability depend on your account.",
+  "category": "Business",
+  "links": { "support": "/support", "privacy": "/privacy", "terms": "/terms", "deletion": "/delete-account" },
+  "screens": [
+    { "key": "tracking", "caption": "Follow an order from inspection to delivery" },
+    { "key": "updates", "caption": "See which samples need a decision" },
+    { "key": "scan", "caption": "Check a label against your sample history" }
+  ]
+}

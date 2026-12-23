@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { validateListing } from "./store-previews.mjs";
+test("draft listing references the installed support and account routes", validateListing);
 import { compareStatement } from "../../pilot/reconcile.js";
 import { association } from "../../src/lib/associations.server.js";
 

@@ -49,7 +49,7 @@ function events(order, now) {
   return result.sort((a, b) => a.at.localeCompare(b.at));
 }
 
-function shipment(order, leg, day) {
+export function shipment(order, leg, day) {
   if (
     order.status !== "shipped" ||
     !leg ||

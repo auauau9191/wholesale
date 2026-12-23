@@ -25,6 +25,16 @@ export async function requests(conn, actor, action) {
         [uid],
       )
     ).rows;
+  if (action === "summary") {
+    if (actor.role !== "admin") reject(403);
+    return (
+      await conn.query(
+        `select count(*)::int as waiting, count(*) filter(where topic='deletion')::int as deletions
+      from lotwise_service.request where owner_id<>$1 and state='open'`,
+        [uid],
+      )
+    ).rows[0];
+  }
   if (action === "queue") {
     if (actor.role !== "admin") reject(403);
     return (
@@ -32,7 +42,7 @@ export async function requests(conn, actor, action) {
         `select r.id,r.topic,r.state,r.body,r.opened_at,r.changed_at,u.email,(r.reviewed_by=$1) as assigned
        from lotwise_service.request r join public.users u on u.id=r.owner_id
        where r.owner_id<>$1 and r.state in ('open','review')
-       order by r.opened_at, r.id limit 200`,
+       order by (r.state='open') desc, (r.reviewed_by=$1) desc, r.opened_at, r.id limit 200`,
         [uid],
       )
     ).rows;

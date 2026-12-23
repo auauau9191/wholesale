@@ -124,6 +124,10 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
         await page.getByText(/Bank transfer details are unavailable/).waitFor();
         assert.equal(await page.getByText(/YOUR BANK/).count(), 0);
       }
+      if(path==="/orders/WS-1042") {
+        await page.getByRole("heading",{name:"At sea"}).waitFor();
+        assert.doesNotMatch(await page.locator("main").innerText(),/PRIVATE|OTHER-USER/);
+      }
       if (path.startsWith("/orders/WS-")) {
         assert.doesNotMatch(
           await page.locator("main").innerText(),
@@ -131,6 +135,19 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
         );
       }
       await inspect(path, name);
+      if (path === "/admin/requests") {
+        await page.getByRole("button", { name: "TR", exact: true }).click();
+        await page.getByRole("heading", { name: "Hesap talepleri" }).waitFor();
+        await page.getByRole("button", { name: "İncelemeye başla" }).click();
+        await page
+          .getByLabel("Üyeye yanıt")
+          .fill("Please confirm your registered name.");
+        await inspect("Turkish request queue", "requests-tr");
+        await page.getByRole("button", { name: "Yanıtı gönder" }).click();
+        await page.getByText("Gösterilecek talep yok.").waitFor();
+        await page.getByRole("button", { name: "EN", exact: true }).click();
+        await page.getByRole("heading", { name: "Account requests" }).waitFor();
+      }
       if (path === "/browse" || path === "/admin") {
         await capture(name, page);
         await page.setViewportSize({ width: 390, height: 844 });
@@ -151,6 +168,10 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
           await page.getByRole("button", { name: "TR", exact: true }).click();
           await page.getByRole("heading", { name: "Genel bakış" }).waitFor();
           await page.waitForLoadState("networkidle");
+          await page
+            .getByText(/İnceleme bekleyen hesap talepleri · Toplam 1/)
+            .first()
+            .waitFor();
           await inspect("Turkish overview", "admin-tr");
           await page.getByRole("button", { name: "EN", exact: true }).click();
           await page.getByRole("heading", { name: "Overview" }).waitFor();
@@ -160,6 +181,10 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
             0,
           );
           assert.equal(await page.locator(".lw-commission").count(), 0);
+          assert.equal(
+            await page.locator('a[href="/admin/requests"]').count(),
+            0,
+          );
         }
       }
     }
@@ -167,6 +192,20 @@ export async function exerciseWorkspace(context, origin, identity, capture) {
   };
   await screens("local-test", member);
   await screens("first", ["/account"]);
+  const opened = await fetch(origin + "/api/requests", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer local-test",
+      "Content-Type": "application/json",
+      "X-Lotwise-Viewer": "test",
+    },
+    body: JSON.stringify({
+      op: "ask",
+      topic: "correction",
+      body: "Please check my business name.",
+    }),
+  });
+  assert.equal(opened.status, 200);
   await screens("staff", admin);
   await screens("desk", ["/admin"]);
   assert.deepEqual(issues, [], JSON.stringify(issues));

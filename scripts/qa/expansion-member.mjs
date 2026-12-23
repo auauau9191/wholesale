@@ -255,6 +255,8 @@ try {
   if (platforms) {
     const {exercisePlatforms}=await import("./platforms.mjs");
     await exercisePlatforms({browser,page,origin,capture});
+    const {captureDrafts}=await import("./store-previews.mjs");
+    await captureDrafts(browser,page,origin);
   } else if (workspace) {
     const { exerciseWorkspace } = await import("./workspace.mjs");
     await exerciseWorkspace(context, origin, identity, capture);

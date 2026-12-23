@@ -30,12 +30,13 @@ export const Route = createFileRoute("/_authed/admin/")({
 function OverviewPage() {
   const { t, lang } = useAdminT();
   const { hub } = useHubScope();
+  const { user } = Route.useRouteContext();
   const { data, isLoading, error } = useQuery({
-    queryKey: ["overview", hub],
+    queryKey: ["overview", user.id, hub],
+    refetchInterval: 120000,
     queryFn: () => getOverview({ data: { hub } }),
   });
   const c = data?.counts;
-  const { user } = Route.useRouteContext();
 
   return (
     <div className="space-y-6">
@@ -58,6 +59,15 @@ function OverviewPage() {
           {t("nav.requests")} <span aria-hidden="true">→</span>
         </Link>
       </WorkspaceLead>
+      {user.role==="admin" && (data?.attention?.unavailable || data?.attention?.waiting>0) && (
+        <p role="status">
+          <Link className="lw-action" to="/admin/requests">
+            {data.attention.unavailable
+              ? t("inbox.unavailable")
+              : t("inbox.attention",data.attention)} <span aria-hidden="true">→</span>
+          </Link>
+        </p>
+      )}
       {isLoading ? <DataBlock state="loading" /> : null}
       {error ? <DataBlock state="error" note={error.message} /> : null}
       {c ? (

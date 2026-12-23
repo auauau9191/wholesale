@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { watchMemberSession } from "@/services/memberPreview";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
@@ -19,9 +21,12 @@ export const Route = createFileRoute("/_authed/_app/orders_/$orderNo")({
 
 function OrderDetailPage() {
   const { orderNo } = Route.useParams();
+  const { user } = Route.useRouteContext();
+  useEffect(() => watchMemberSession(() => location.reload()), []);
   const { data: settings } = useAppSettings();
   const { data: order, isLoading, error } = useQuery({
-    queryKey: ["my-orders", orderNo],
+    queryKey: ["my-orders", user.id, orderNo],
+    gcTime: 0,
     queryFn: () => fetchMyOrder(orderNo),
   });
 
@@ -49,6 +54,15 @@ function OrderDetailPage() {
       {error ? <DataBlock state="error" note={error.message} /> : null}
       {!isLoading && !error && !order ? <DataBlock title="We can't find that order." note="It may belong to another account." /> : null}
 
+      {order?.trackingUnavailable && <p role="status">Shipment details are temporarily unavailable.</p>}
+      {order?.shipment && <section className="border border-edge bg-sheet p-5">
+        <h2 className="text-lead font-medium">{order.shipment.label}</h2>
+        <p>{order.shipment.reference} · {order.shipment.hub} hub</p>
+        {order.shipment.etd && <p>Estimated departure {order.shipment.etd}</p>}
+        {order.shipment.eta && <p>{order.shipment.estimatePassed
+          ? "The previous arrival estimate has passed. Waiting for an update."
+          : "Estimated arrival " + order.shipment.eta}</p>}
+      </section>}
       {order ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="space-y-5">
