@@ -9,7 +9,7 @@ const HUBS = ["ALL", "BNE", "SYD"];
 
 export const Route = createFileRoute("/_authed/admin_/dispatch-labels")({
   validateSearch: (search) => ({ hub: HUBS.includes(search.hub) ? search.hub : undefined }),
-  head: () => ({ meta: [{ title: "Dispatch labels · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Dispatch labels · Lotwise" }] }),
   component: DispatchLabelsPage,
 });
 
@@ -22,7 +22,8 @@ function DispatchLabelsPage() {
   });
 
   return (
-    <div className="min-h-screen bg-sheet p-6 print:p-0">
+    <div className="lw-print min-h-screen bg-sheet p-6 print:p-0">
+      <a className="lw-word print:hidden" href="/admin">Lotwise</a>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <h1 className="text-title font-medium">{t("page.labels.title")}</h1>

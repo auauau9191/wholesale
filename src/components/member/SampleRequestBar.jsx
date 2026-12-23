@@ -14,7 +14,7 @@ export default function SampleRequestBar({ freeUnits, eligibility, loading, pend
   const reason = error || (!loading && eligibility && !eligibility.eligible ? eligibility.reason_if_not : null);
 
   return (
-    <div className="sticky bottom-[60px] z-30 mt-8 rounded-card border border-edge bg-sheet px-4 py-3 md:bottom-2">
+    <div className="sticky bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 mt-8 rounded-card border border-edge bg-sheet px-4 py-3 lg:bottom-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-[420px] text-body text-app-soft">
           <span className="tabular">{formatQty(freeUnits)}</span> sample units in our Australian hubs

@@ -12,7 +12,7 @@ import { freeByProduct } from "@/lib/shelf";
 
 export const Route = createFileRoute("/_authed/_app/supplier")({
   validateSearch: (search) => ({ code: search.code ? String(search.code) : undefined }),
-  head: () => ({ meta: [{ title: "Supplier · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Supplier · Lotwise" }] }),
   component: SupplierPage,
 });
 

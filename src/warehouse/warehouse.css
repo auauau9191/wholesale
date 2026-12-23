@@ -13,7 +13,7 @@
 }
 .stock-capital > .between strong {
   font-size: 24px;
-  color: #23290f;
+  color: #15130f;
   letter-spacing: -0.6px;
 }
 .stock .stats,
@@ -28,8 +28,8 @@
 }
 .stock .stats {
   padding: 16px;
-  border: 1px solid #e3e6dd;
-  border-radius: 8px;
+  border: 1px solid #b9b6af;
+  border-radius: 0;
   font-size: 14px;
   color: var(--muted);
 }
@@ -41,7 +41,7 @@
   display: block;
   font-size: 24px;
   text-align: right;
-  color: #23290f;
+  color: #15130f;
 }
 .stock fieldset {
   padding-top: 0;
@@ -69,7 +69,7 @@
   text-align: right;
 }
 .stock input[readonly] {
-  background: #f8f9f6;
+  background: #f6f4ee;
 }
 .stock .investment dl div {
   display: flex;
@@ -117,8 +117,8 @@
   position: relative;
   aspect-ratio: 3;
   overflow: hidden;
-  background: #23290f;
-  border-radius: 8px;
+  background: #15130f;
+  border-radius: 0;
 }
 .stock-camera video {
   width: 100%;
@@ -129,14 +129,14 @@
   content: "";
   position: absolute;
   inset: 50% 6% auto;
-  border-top: 2px solid #d3f178;
+  border-top: 2px solid #ffd400;
   pointer-events: none;
 }
 .scan-result {
   padding: 16px;
   border: 1px solid var(--accent);
   margin: 0 0 16px;
-  border-radius: 8px;
+  border-radius: 0;
 }
 .scan-result h2 {
   margin: 8px 0;
@@ -149,8 +149,8 @@
   justify-items: center;
   margin: 8px 0 16px;
   padding: 20px 4px 12px;
-  background: #eef0ea;
-  border-radius: 10px;
+  background: #e9e7e1;
+  border-radius: 0;
 }
 .sticker-preview .row {
   margin: 12px 0 0;

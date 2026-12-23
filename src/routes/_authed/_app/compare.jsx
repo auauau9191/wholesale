@@ -10,7 +10,7 @@ import { freeByProduct } from "@/lib/shelf";
 import { useCompare } from "@/lib/compare";
 
 export const Route = createFileRoute("/_authed/_app/compare")({
-  head: () => ({ meta: [{ title: "Compare · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Compare · Lotwise" }] }),
   component: ComparePage,
 });
 

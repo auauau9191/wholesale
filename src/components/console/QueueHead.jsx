@@ -21,7 +21,7 @@ export default function QueueHead({ queue, hub, rows, updatedAt }) {
   const time = updatedAt ? new Date(updatedAt).toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit", hour12: false }) : null;
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="lw-head flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <h1 className="text-title font-medium tracking-[-0.01em]">{t("page.queue.title")}</h1>
         {queue ? (

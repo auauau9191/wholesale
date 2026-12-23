@@ -21,7 +21,7 @@ const PILL = {
 };
 
 export const Route = createFileRoute("/_authed/admin/members")({
-  head: () => ({ meta: [{ title: "Members · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Members · Lotwise" }] }),
   component: MembersPage,
 });
 

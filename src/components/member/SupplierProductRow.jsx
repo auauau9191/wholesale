@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
 export default function SupplierProductRow({ product, freeUnits, stockError }) {
-  const swatch = product.colours?.[0]?.hex ?? "#23290f";
+  const swatch = product.colours?.[0]?.hex ?? "#15130f";
 
   return (
     <Link

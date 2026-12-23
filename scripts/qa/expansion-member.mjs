@@ -15,9 +15,11 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
+const workspace = process.argv.includes("--workspace");
 const handoff = process.argv.includes("--handoff");
-const preview = handoff || process.argv.includes("--preview");
-const origin = "http://127.0.0.1:4216";
+const preview = workspace || handoff || process.argv.includes("--preview");
+const port = workspace ? 4264 : 4216;
+const origin = "http://127.0.0.1:" + port;
 const url = process.env.FIELD_TEST_DB;
 assert.match(
   url || "",
@@ -127,9 +129,9 @@ try {
       "--ip",
       "127.0.0.1",
       "--port",
-      "4216",
+      String(port),
       "--inspector-port",
-      "9232",
+      workspace ? "9264" : "9232",
       "--var",
       "VITE_SUPABASE_URL:" + (preview ? "http://127.0.0.1:" + identity.address().port : origin),
       ...(preview ? ["--var", "LOTWISE_MEMBER_PREVIEW:1", "--var", "VITE_SUPABASE_ANON_KEY:fixture"] : []),
@@ -155,7 +157,7 @@ try {
     await delay(250);
   }
   // The handoff begins with a non-demo account to prove it is rejected.
-  if (!handoff) {
+  if (!handoff && !workspace) {
     await storefrontPrivacy(origin, preview);
     assert.equal((await fetch(origin + "/api/publication")).status, 404);
   }
@@ -213,7 +215,7 @@ try {
     });
     snapshots.set("/" + name + ".html", html);
   }
-  if (preview && !handoff) {
+  if (preview && !handoff && !workspace) {
     // Render the public example anonymously before installing the test login.
     for (const reducedMotion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion });
@@ -242,7 +244,10 @@ try {
       ),
     user,
   );
-  if (handoff) await exerciseHandoff(page, origin, capture, release);
+  if (workspace) {
+    const { exerciseWorkspace } = await import("./workspace.mjs");
+    await exerciseWorkspace(context, origin, identity, capture);
+  } else if (handoff) await exerciseHandoff(page, origin, capture, release);
   else if (preview) await exercisePreview(page, origin, capture, identity);
   else {
     assert.equal((await fetch(origin + "/api/member-preview")).status, 404);
@@ -284,18 +289,18 @@ try {
       res.end();
     }
   });
-  proxy.listen(4217, "127.0.0.1");
+  proxy.listen(port + 1, "127.0.0.1");
   await once(proxy, "listening");
   const gate = spawn(
     process.execPath,
     [
       "scripts/qa/check.mjs",
       "--base",
-      "http://127.0.0.1:4217",
+      "http://127.0.0.1:" + (port + 1),
       "--paths",
       [...snapshots.keys()].join(","),
       "--out",
-      handoff
+      workspace ? "qa-report/gate-workspace" : handoff
         ? "qa-report/gate-member-handoff"
         : preview
           ? "qa-report/gate-member-preview"

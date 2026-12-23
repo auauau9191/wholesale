@@ -185,7 +185,7 @@ const server = createServer(async (req, res) => {
       return res.end(Buffer.from(await response.arrayBuffer()));
     }
     const file = path === "/" ? "/index.html" : path;
-    if (!/^\/(?:assets\/)?[\w.-]+\.(?:js|html|css|webmanifest|svg)$/.test(file)) {
+    if (!/^\/(?:assets\/)?[\w.-]+\.(?:js|html|css|webmanifest|svg|png|woff2|txt)$/.test(file)) {
       res.statusCode = 404;
       return res.end();
     }
@@ -197,6 +197,9 @@ const server = createServer(async (req, res) => {
         ".webmanifest": "application/manifest+json",
         ".html": "text/html",
         ".svg": "image/svg+xml",
+        ".woff2": "font/woff2",
+        ".png": "image/png",
+        ".txt": "text/plain",
       }[extname(file)],
     );
     res.end(readFileSync("dist/field" + file));

@@ -12,7 +12,7 @@ import { formatDate, formatQty } from "@/lib/format";
 import { useAdminT } from "@/lib/adminI18n";
 
 export const Route = createFileRoute("/_authed/admin/orders_/$orderNo")({
-  head: () => ({ meta: [{ title: "Order · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Order · Lotwise" }] }),
   component: OrderDetailPage,
 });
 

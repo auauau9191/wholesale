@@ -1,11 +1,9 @@
 .review-desk {
-  background: #eef0ea;
-  color: #23290f;
+  background: var(--kraft);
+  color: #15130f;
   min-height: 100svh;
   padding: 0 8px 8px;
-  font:
-    16px/1.5 system-ui,
-    sans-serif;
+  font: 400 17px/1.42 "STIX Two Text", Georgia, serif;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   color-scheme: light;
@@ -29,27 +27,30 @@
   justify-content: space-between;
 }
 .review-desk header {
-  height: 48px;
+  min-height: 72px;
   padding: 0 12px;
-  color: #555b43;
+  color: #3a3024;
   font-size: 14px;
 }
 .review-desk header strong {
-  font-size: 18px;
-  color: #23290f;
+  font-size: 28px;
+  color: #15130f;
   letter-spacing: -0.04em;
 }
 .review-desk section {
-  background: #fff;
-  border: 1px solid #e6e8e0;
-  border-radius: 16px;
+  background: url("/stripe.svg") repeat-x top left, var(--paper);
+  background-size: 28px 12px, 512px;
+  background-position: top left;
+  border: 1px solid;
+  border-radius: 0;
   min-height: calc(100svh - 56px);
   padding: clamp(16px, 4vw, 48px);
+  padding-top: clamp(30px, 4vw, 48px);
 }
 .review-desk h1 {
-  font-size: clamp(28px, 4vw, 40px);
+  font-size: clamp(34px, 4vw, 56px);
   letter-spacing: -0.04em;
-  font-weight: 650;
+  font-weight: 400;
   line-height: 1.15;
 }
 .review-desk h2 {
@@ -62,18 +63,18 @@
   min-width: 0;
 }
 .review-desk p {
-  color: #555b43;
+  color: #3a3024;
   margin: 8px 0;
 }
 .review-desk nav {
   margin: 24px 0 12px;
-  border-bottom: 1px solid #e3e6dd;
+  border-bottom: 1px solid #b9b6af;
   gap: 4px;
 }
 .review-desk button,
 .review-desk :is(input[type="search"], textarea) {
-  border-radius: 6px;
-  border: 1px solid #c9cdc0;
+  border-radius: 0;
+  border: 1px solid #746f66;
   min-height: 44px;
   padding: 8px 14px;
   font: inherit;
@@ -90,23 +91,23 @@
   border-radius: 0;
 }
 .review-desk button[aria-pressed="true"] {
-  color: #55721a;
+  color: #604010;
   border-bottom-color: currentColor;
 }
 .review-desk button:enabled:hover {
-  background: #eef0ea;
-  color: #23290f;
+  background: #e9e7e1;
+  color: #15130f;
 }
 .review-desk button:disabled {
   cursor: default;
   opacity: 0.58;
 }
 .review-desk button.rd-primary {
-  background: #23290f;
+  background: #15130f;
   color: #fff;
 }
 .review-desk :focus-visible {
-  outline: 2px solid #55721a;
+  outline: 2px solid #604010;
   outline-offset: 2px;
 }
 .review-desk ul {
@@ -116,12 +117,12 @@
 }
 .review-desk li {
   padding: 14px 0;
-  border-top: 1px solid #edefe9;
+  border-top: 1px solid #dddbd5;
 }
 .review-desk small {
   display: block;
   font-size: 14px;
-  color: #555b43;
+  color: #3a3024;
   margin-top: 4px;
 }
 .review-desk label {
@@ -149,18 +150,18 @@
   height: 21px;
   width: 21px;
   flex: none;
-  accent-color: #55721a;
+  accent-color: #604010;
 }
 .review-desk .rd-warn,
 .review-desk .rd-note {
   padding: 6px 12px;
-  border-radius: 6px;
-  background: #fbefdc;
-  color: #6b3a06;
+  border-radius: 0;
+  background: #fff0c6;
+  color: #5c3800;
 }
 .review-desk .rd-note {
-  background: #e8efd8;
-  color: #2c3a0b;
+  background: #e2eee7;
+  color: #214432;
 }
 .review-desk summary {
   cursor: pointer;
@@ -171,8 +172,8 @@
 }
 .review-desk .rd-load div {
   height: 64px;
-  background: #edefe9;
-  border-radius: 8px;
+  background: #dddbd5;
+  border-radius: 0;
   margin: 12px 0;
 }
 @media (max-width: 540px) {
@@ -195,6 +196,6 @@
   margin: 8px 0 16px;
 }
 .review-desk input::placeholder {
-  color: #62674f;
+  color: #47423b;
   opacity: 1;
 }

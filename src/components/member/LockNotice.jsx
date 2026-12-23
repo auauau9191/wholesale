@@ -6,7 +6,7 @@ export default function LockNotice() {
     <div className="flex gap-3 rounded-card bg-pill-amber px-4 py-4 text-pill-amber-ink">
       <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <p className="text-body">
-        Legal name and direct contacts unlock when you place an order through Wholesale System, so
+        Legal name and direct contacts unlock when you place an order through Lotwise, so
         our inspection and spec lock protect you.
       </p>
     </div>

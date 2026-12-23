@@ -13,7 +13,7 @@ export default function CategoryGrid({ categories, counts }) {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="lw-tiles lw-categories">
       {categories.map((category) => {
         const total = counts[category.code] ?? 0;
         return (
@@ -21,14 +21,14 @@ export default function CategoryGrid({ categories, counts }) {
             key={category.code}
             to="/category"
             search={{ code: category.code }}
-            className="flex min-h-[132px] flex-col justify-between rounded-card border border-edge bg-sheet p-4 transition-colors hover:border-control"
+            className="lw-tile"
           >
             <span className="tabular text-label text-app-meta">{category.code}</span>
-            <span className="mt-4 block text-body font-medium leading-snug">
+            <span className="lw-category">
               {category.name}
             </span>
             <span className="mt-1 block text-label text-app-meta">
-              {total} verified suppliers
+              {total} verified {total === 1 ? "supplier" : "suppliers"}
             </span>
           </Link>
         );

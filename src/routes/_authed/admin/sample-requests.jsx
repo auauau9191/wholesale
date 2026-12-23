@@ -14,7 +14,7 @@ import { useAdminT } from "@/lib/adminI18n";
 import { fetchSampleQueue } from "@/services/adminService";
 
 export const Route = createFileRoute("/_authed/admin/sample-requests")({
-  head: () => ({ meta: [{ title: "Sample requests · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Sample requests · Lotwise" }] }),
   component: SampleRequestsPage,
 });
 

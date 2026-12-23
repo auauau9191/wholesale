@@ -14,7 +14,7 @@ import { fetchOrderBuilder, fetchQuote, placeOrder } from "@/services/orderServi
 
 export const Route = createFileRoute("/_authed/_app/orders_/new")({
   validateSearch: (search) => ({ request: search.request ? String(search.request) : undefined }),
-  head: () => ({ meta: [{ title: "Bulk order · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Bulk order · Lotwise" }] }),
   component: OrderBuilderPage,
 });
 

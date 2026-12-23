@@ -16,7 +16,7 @@ import { getSupplierEditor, saveSupplier } from "@/services/adminService";
 import { STAGE_LABEL } from "@/lib/supplier-rules";
 
 export const Route = createFileRoute("/_authed/admin/suppliers_/$supplierCode")({
-  head: () => ({ meta: [{ title: "Supplier · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Supplier · Lotwise" }] }),
   component: SupplierEditorPage,
 });
 

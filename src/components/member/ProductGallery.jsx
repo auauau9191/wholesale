@@ -7,7 +7,7 @@ function inkOn(hex) {
   if (value.length !== 6) return "#ffffff";
   const [r, g, b] = [0, 2, 4].map((at) => parseInt(value.slice(at, at + 2), 16));
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? "#23290f" : "#ffffff";
+  return luminance > 0.62 ? "#15130f" : "#ffffff";
 }
 
 /** Photos when we have them, otherwise the colour itself. */
@@ -20,7 +20,7 @@ export default function ProductGallery({ product, colour }) {
     return (
       <div
         className="flex aspect-square w-full flex-col justify-end rounded-card border border-edge p-5"
-        style={{ background: colour?.hex ?? "#23290f" }}
+        style={{ background: colour?.hex ?? "#15130f" }}
       >
         <p className="text-lead font-medium" style={{ color: ink }}>
           {product.name}

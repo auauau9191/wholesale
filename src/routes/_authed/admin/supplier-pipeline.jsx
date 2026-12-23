@@ -11,7 +11,7 @@ import { STAGE_LABEL, stageKey } from "@/lib/supplier-rules";
 import { useAdminT } from "@/lib/adminI18n";
 
 export const Route = createFileRoute("/_authed/admin/supplier-pipeline")({
-  head: () => ({ meta: [{ title: "Supplier pipeline · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Supplier pipeline · Lotwise" }] }),
   component: PipelinePage,
 });
 

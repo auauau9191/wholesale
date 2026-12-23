@@ -7,7 +7,7 @@ import { getAdminSettings } from "@/services/adminService";
 import { useAdminT } from "@/lib/adminI18n";
 
 export const Route = createFileRoute("/_authed/admin/settings")({
-  head: () => ({ meta: [{ title: "Settings · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Settings · Lotwise" }] }),
   component: SettingsPage,
 });
 

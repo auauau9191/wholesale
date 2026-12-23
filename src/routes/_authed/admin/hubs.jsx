@@ -7,7 +7,7 @@ import { getHubs } from "@/services/adminService";
 import { useAdminT } from "@/lib/adminI18n";
 
 export const Route = createFileRoute("/_authed/admin/hubs")({
-  head: () => ({ meta: [{ title: "Hubs · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Hubs · Lotwise" }] }),
   component: HubsPage,
 });
 

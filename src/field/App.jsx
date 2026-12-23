@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Plus, RefreshCw, ChevronRight, WifiOff, Tag } from "lucide-react";
+import { Plus, RefreshCw, ChevronRight, WifiOff } from "lucide-react";
 import { newVisit } from "./model.js";
 import { errors, statuses } from "./words.js";
 import Warehouse from "../warehouse/Warehouse.jsx";
@@ -252,7 +252,6 @@ export default function App() {
     <div className="frame">
       <header>
         <div className="brand">
-          <Tag />
           Lotwise <span>{t("Field", "Saha")}</span>
         </div>
         <div className="row">
@@ -266,7 +265,7 @@ export default function App() {
           )}
         </div>
       </header>
-      <main>
+      <main className={staff ? "signed-in" : "access"}>
         <div className="between strip">
           <span>{t("Staging · Test data only", "Test ortamı · Yalnızca test verisi")}</span>
           <span>

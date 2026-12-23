@@ -9,7 +9,7 @@ import useAppSettings from "@/hooks/useAppSettings";
 import { listMyCredits } from "@/services/memberService";
 
 export const Route = createFileRoute("/_authed/_app/account")({
-  head: () => ({ meta: [{ title: "Account · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Account · Lotwise" }] }),
   component: AccountPage,
 });
 

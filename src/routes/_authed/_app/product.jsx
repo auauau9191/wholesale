@@ -23,7 +23,7 @@ import { formatDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/_app/product")({
   validateSearch: (search) => ({ id: search.id ? String(search.id) : undefined }),
-  head: () => ({ meta: [{ title: "Product · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Product · Lotwise" }] }),
   component: ProductPage,
 });
 

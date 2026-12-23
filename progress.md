@@ -3,6 +3,9 @@
 Brief: award-level, fast, accessible public site that converts visitors into members. Process: audit → concepts → plan → build in stages → independent review and handover.
 
 ## Done
+
+- **23 December 2026 · Round 4 across the app.** Member sourcing, team overview, account access, catalogue, transactions, administration, print views, design guide and field rehearsal use the current materials. The signed-in test suite covers member, hub staff and administrator views against synthetic records. Field and publication permissions are unchanged.
+
 - **Step 1, audit and research (20 Nov 2026).**
   - Baseline is in `docs/rebuild/baseline/`.
   - Research with sources is in `docs/rebuild/research.md`.

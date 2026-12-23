@@ -2,7 +2,6 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import DataBlock from "@/components/shell/DataBlock";
-import SampleTag from "@/components/brand/SampleTag";
 import { getCommissionStatement, getPayouts } from "@/services/adminService";
 import { formatAud, formatAudWhole, formatDate } from "@/lib/format";
 import { useAdminT } from "@/lib/adminI18n";
@@ -19,7 +18,7 @@ export const Route = createFileRoute("/_authed/admin_/commission-statement")({
     supplier: search.supplier ? String(search.supplier) : undefined,
     month: search.month ? String(search.month) : undefined,
   }),
-  head: () => ({ meta: [{ title: "Commission statement · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Commission statement · Lotwise" }] }),
   component: CommissionStatementPage,
 });
 
@@ -36,7 +35,9 @@ function CommissionStatementPage() {
   });
 
   return (
-    <div className="min-h-screen bg-sheet p-6 print:p-0">
+    <div className="lw-print min-h-screen bg-sheet p-6 print:p-0">
+      <a className="lw-word print:hidden" href="/admin">Lotwise</a>
+      <h1 className="mb-6 print:hidden">{t("page.statement.title")}</h1>
       <div className="mb-6 flex flex-wrap items-end gap-3 print:hidden">
         <label className="block">
           <span className="text-label text-app-meta">{t("page.statement.supplier")}</span>
@@ -83,8 +84,7 @@ function CommissionStatementPage() {
         <article className="mx-auto max-w-[760px]">
           <header className="flex items-start justify-between gap-4 border-b border-edge pb-4">
             <div className="flex items-center gap-2.5">
-              <SampleTag className="h-5 w-auto" />
-              <span className="text-body font-medium">Wholesale System</span>
+              <span className="lw-word">Lotwise</span>
             </div>
             <div className="text-right">
               <p className="text-body font-medium">{t("page.statement.title")}</p>

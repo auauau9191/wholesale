@@ -1,16 +1,3 @@
-/* Scope the Round 4 materials to the existing membership and account forms. */
-@font-face {
-  font-family: "Lotwise STIX";
-  font-weight: 400;
-  font-display: swap;
-  src: url("/lotwise/fonts/stix-two-text-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Lotwise STIX";
-  font-weight: 600;
-  font-display: swap;
-  src: url("/lotwise/fonts/stix-two-text-latin-600-normal.woff2") format("woff2");
-}
 .lotwise-entry {
   --primary: 40 17% 7%;
   --primary-foreground: 180 6% 94%;
@@ -18,7 +5,7 @@
   --background: 180 6% 98%;
   --input: 31 11% 38%;
   --ring: 40 17% 7%;
-  --font-body: "Lotwise STIX", Georgia, serif;
+  --font-body: "STIX Two Text", Georgia, serif;
   --font-heading: var(--font-body);
   --font-display: var(--font-body);
   background: #c6a06d url("/lotwise/tex/kraft.png") 0 0 / 512px;

@@ -79,7 +79,7 @@ export default function FilmPanel({ supplier }) {
       ) : null}
 
       <p className="px-3 py-3 text-label text-sheet/60">
-        Filmed by the Wholesale System team on site. Re-filmed every 12 months.
+        Filmed by the Lotwise team on site. Re-filmed every 12 months.
       </p>
     </div>
   );

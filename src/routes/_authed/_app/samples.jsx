@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/format";
 import { fetchMySamples } from "@/services/sampleService";
 
 export const Route = createFileRoute("/_authed/_app/samples")({
-  head: () => ({ meta: [{ title: "Samples · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Samples · Lotwise" }] }),
   component: SamplesPage,
 });
 

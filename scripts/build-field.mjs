@@ -12,6 +12,7 @@ await build({
   build: { outDir: "../dist/field", emptyOutDir: true },
 });
 const root = "dist/field/";
+writeFileSync(root + "OFL.txt", readFileSync("node_modules/@fontsource/stix-two-text/LICENSE"));
 const files = readdirSync(root, { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => (f.parentPath + "/" + f.name).replaceAll("\\", "/").replace(/^dist\/field\/+/, ""))

@@ -4,6 +4,7 @@ import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
 import PageTransition from "@/components/motion/PageTransition";
 import { AuthProvider } from "@/lib/AuthContext";
+import workspaceCss from "@/styles/workspace.css?url";
 import appCss from "@/index.css?url";
 import entryCss from "@/storefront/entry.css?url";
 
@@ -29,6 +30,7 @@ export const Route = createRootRoute({
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180" },
       { rel: "stylesheet", href: appCss },
       { rel: "stylesheet", href: entryCss },
+      { rel: "stylesheet", href: workspaceCss },
     ],
   }),
   errorComponent: DefaultCatchBoundary,

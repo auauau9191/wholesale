@@ -6,7 +6,7 @@ import OrderList from "@/components/orders/OrderList";
 import { fetchMyOrders } from "@/services/orderService";
 
 export const Route = createFileRoute("/_authed/_app/orders")({
-  head: () => ({ meta: [{ title: "Orders · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Orders · Lotwise" }] }),
   component: OrdersPage,
 });
 

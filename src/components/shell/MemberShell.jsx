@@ -34,9 +34,6 @@ export default function MemberShell({ profile, children }) {
 
   const footer = (
     <div className="space-y-1.5">
-      <p className="text-body font-medium">
-        {profile?.business_name || "Your business"}
-      </p>
       <p className="text-body text-app-meta">{planLine}</p>
       <Link
         to="/account"
@@ -62,7 +59,7 @@ export default function MemberShell({ profile, children }) {
   );
 
   const bottomBar = (
-    <nav aria-label="Member shortcuts" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-sheet md:hidden">
+    <nav aria-label="Member shortcuts" className="lw-shortcuts fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-sheet lg:hidden">
       {BOTTOM.map((item) => (
         <Link
           key={item.to}
@@ -84,9 +81,10 @@ export default function MemberShell({ profile, children }) {
       footer={footer}
       bottomBar={bottomBar}
       topBarRight={
-        <Link to="/compare" className="text-body text-app-meta md:hidden">
-          Compare
-        </Link>
+        <nav className="flex items-center gap-5">
+          <Link to="/compare" className="underline underline-offset-4">Compare</Link>
+          <Link to="/account" className="hidden underline underline-offset-4 lg:block">Account</Link>
+        </nav>
       }
     >
       {children ?? <Outlet />}

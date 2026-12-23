@@ -17,7 +17,7 @@ export default function DispatchLabel({ label }) {
         </div>
       </div>
       <p className="mt-3 text-label text-app-meta">
-        From Wholesale System, {label.hub_name}
+        From Lotwise, {label.hub_name}
         {label.hub_city ? `, ${label.hub_city}` : ""}
       </p>
     </article>

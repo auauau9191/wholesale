@@ -12,7 +12,7 @@ import { formatAud, formatDate } from "@/lib/format";
 import { useAdminT } from "@/lib/adminI18n";
 
 export const Route = createFileRoute("/_authed/admin/supplier-payouts")({
-  head: () => ({ meta: [{ title: "Supplier payouts · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Supplier payouts · Lotwise" }] }),
   component: PayoutsPage,
 });
 

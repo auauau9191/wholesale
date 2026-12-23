@@ -5,8 +5,7 @@ import { AdminLangProvider } from "@/lib/adminI18n";
 export const Route = createFileRoute("/_authed")({
   ssr: false,
   head: () => ({
-    meta: [{ name: "theme-color", content: "#38450f" }],
-    links: [{ rel: "stylesheet", href: "https://api.fontshare.com/v2/css?f[]=switzer@400,500&display=swap" }],
+    meta: [{ name: "theme-color", content: "#c6a06d" }],
   }),
   beforeLoad: requireSignedIn,
   errorComponent: AuthGateError,

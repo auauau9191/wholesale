@@ -7,35 +7,35 @@
 @layer base {
   :root {
     /* App frame and sheet */
-    --background: 82 17% 93%;
-    --foreground: 74 46% 11%;
+    --background: 180 6% 94%;
+    --foreground: 40 17% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 74 46% 11%;
+    --card-foreground: 40 17% 7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 74 46% 11%;
-    --primary: 74 46% 11%;
+    --popover-foreground: 40 17% 7%;
+    --primary: 40 17% 7%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 80 6% 91%;
-    --secondary-foreground: 74 46% 11%;
-    --muted: 80 6% 93%;
-    --muted-foreground: 75 15% 31%;
-    --accent: 80 6% 93%;
-    --accent-foreground: 74 46% 11%;
+    --secondary: 38 12% 87%;
+    --secondary-foreground: 40 17% 7%;
+    --muted: 38 18% 91%;
+    --muted-foreground: 27 23% 18%;
+    --accent: 38 18% 91%;
+    --accent-foreground: 40 17% 7%;
     --destructive: 2 76% 40%;
     --destructive-foreground: 0 0% 100%;
-    --border: 80 8% 88%;
-    --input: 79 3% 78%;
-    --ring: 80 63% 27%;
-    --chart-1: 80 63% 27%;
-    --chart-2: 82 17% 60%;
-    --chart-3: 74 46% 11%;
+    --border: 40 7% 71%;
+    --input: 38 6% 43%;
+    --ring: 40 17% 7%;
+    --chart-1: 40 17% 7%;
+    --chart-2: 35 44% 60%;
+    --chart-3: 40 17% 7%;
     --chart-4: 33 70% 45%;
     --chart-5: 2 76% 40%;
-    --radius: 0.5rem;
-    --font-heading: "Switzer", "Helvetica Neue", Arial, sans-serif;
-    --font-body: "Switzer", "Helvetica Neue", Arial, sans-serif;
-    --font-display: "Switzer", "Helvetica Neue", Arial, sans-serif;
-    --font-mono: "Switzer", "Helvetica Neue", Arial, sans-serif;
+    --radius: 0px;
+    --font-heading: "STIX Two Text", Georgia, serif;
+    --font-body: "STIX Two Text", Georgia, serif;
+    --font-display: "STIX Two Text", Georgia, serif;
+    --font-mono: "STIX Two Text", Georgia, serif;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 240 5.9% 10%;
@@ -46,27 +46,6 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
-  .dark {
-    --background: 74 46% 11%;
-    --foreground: 82 17% 93%;
-    --card: 74 46% 11%;
-    --card-foreground: 82 17% 93%;
-    --popover: 74 46% 11%;
-    --popover-foreground: 82 17% 93%;
-    --primary: 82 17% 93%;
-    --primary-foreground: 74 46% 11%;
-    --secondary: 75 20% 16%;
-    --secondary-foreground: 82 17% 93%;
-    --muted: 75 20% 16%;
-    --muted-foreground: 80 10% 66%;
-    --accent: 75 20% 16%;
-    --accent-foreground: 82 17% 93%;
-    --destructive: 2 60% 40%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 75 20% 20%;
-    --input: 75 20% 24%;
-    --ring: 80 63% 40%;
-  }
 }
 
 @layer base {
@@ -79,15 +58,15 @@
   }
 
   body {
-    @apply bg-frame text-app-ink font-body;
+    @apply bg-background text-app-ink font-body;
     font-weight: 400;
     font-feature-settings: "cv05" 1;
     -webkit-font-smoothing: antialiased;
   }
 
   ::selection {
-    background: #e8efd8;
-    color: #2c3a0b;
+    background: #ffd400;
+    color: #15130f;
   }
 }
 

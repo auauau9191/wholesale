@@ -13,7 +13,7 @@ import { primaryButton } from "@/components/console/FormBits";
 import { getProductEditor, saveProduct } from "@/services/adminService";
 
 export const Route = createFileRoute("/_authed/admin/products_/$productId")({
-  head: () => ({ meta: [{ title: "Product · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Product · Lotwise" }] }),
   component: ProductEditorPage,
 });
 
@@ -82,13 +82,13 @@ function ProductEditorPage() {
       </div>
 
       {draft ? (
-        <div className="grid gap-4 xl:grid-cols-2">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="min-w-0 space-y-4">
             <ProductDetailsBlock draft={draft} set={set} suppliers={data.suppliers} categories={data.categories} />
             <ProductColourBlock draft={draft} set={set} />
             <ProductPriceBlock draft={draft} set={set} moq={draft.moq} />
           </div>
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <ProductComplianceBlock draft={draft} set={set} />
             <ProductRevisionBlock productId={product.product_id} product={product} revisions={data.revisions} />
           </div>

@@ -8,7 +8,7 @@ import { STAGES, stageKey } from "@/lib/supplier-rules";
 import { useAdminT } from "@/lib/adminI18n";
 
 export const Route = createFileRoute("/_authed/admin/suppliers")({
-  head: () => ({ meta: [{ title: "Suppliers · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Suppliers · Lotwise" }] }),
   component: SuppliersPage,
 });
 

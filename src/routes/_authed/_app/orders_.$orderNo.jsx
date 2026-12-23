@@ -13,7 +13,7 @@ import { statusOf } from "@/lib/orderStatus";
 import { fetchMyOrder } from "@/services/orderService";
 
 export const Route = createFileRoute("/_authed/_app/orders_/$orderNo")({
-  head: ({ params }) => ({ meta: [{ title: `Order ${params.orderNo} · Wholesale System` }] }),
+  head: ({ params }) => ({ meta: [{ title: `Order ${params.orderNo} · Lotwise` }] }),
   component: OrderDetailPage,
 });
 

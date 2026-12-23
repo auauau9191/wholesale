@@ -12,7 +12,7 @@ const HEAD = "px-3 py-2 text-left text-label font-normal text-app-meta first:pl-
 const CELL = "px-3 py-3 align-middle first:pl-5 last:pr-5";
 
 export const Route = createFileRoute("/_authed/admin/categories")({
-  head: () => ({ meta: [{ title: "Categories · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Categories · Lotwise" }] }),
   component: CategoriesPage,
 });
 

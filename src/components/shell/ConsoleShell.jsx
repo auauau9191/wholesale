@@ -27,7 +27,7 @@ export default function ConsoleShell({ user }) {
   // Admins start on All; hub staff start on their own hub.
   const [hub, setHub] = useState(user?.role === "admin" ? "ALL" : user?.hub_code ?? "ALL");
   const { logout } = useAuth();
-  const { t } = useAdminT();
+  const { t, lang } = useAdminT();
 
   const nav = (user?.role === "admin" ? NAV : NAV.filter((item) => !item.adminOnly)).map((item) => ({
     to: item.to,
@@ -37,21 +37,20 @@ export default function ConsoleShell({ user }) {
 
   const brand = (
     <div>
-      <span className="inline-flex rounded-control bg-sheet px-2 py-1 text-label text-app-ink">
+      <span className="text-lead font-semibold">
         {t("common.teamConsole")}
       </span>
-      <p className="mt-2 text-body text-app-meta">{t("common.australia")}</p>
+      <p className="text-body text-app-meta">{t("common.australia")}</p>
     </div>
   );
 
   const footer = (
     <div className="space-y-4">
-      <LangSwitch />
       <div className="space-y-1.5">
         <p className="text-body font-medium">
           {user?.role === "admin" ? t("common.admin") : t("common.hubStaff")}
         </p>
-        <p className="truncate text-body text-app-meta">{user?.email}</p>
+        <p className="text-body text-app-meta">{user?.email}</p>
         <button
           type="button"
           onClick={() => logout()}
@@ -65,7 +64,7 @@ export default function ConsoleShell({ user }) {
 
   return (
     <HubScopeProvider value={{ hub, setHub }}>
-      <AppFrame nav={nav} brand={brand} footer={footer} topBarRight={<HubSwitcher />}>
+      <AppFrame lang={lang} nav={nav} brand={brand} footer={footer} topBarRight={<><LangSwitch /><HubSwitcher /></>}>
         <Outlet />
       </AppFrame>
     </HubScopeProvider>

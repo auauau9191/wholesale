@@ -5,13 +5,13 @@ const LANGS = [
   { code: "tr", label: "TR" },
 ];
 
-/** The console's language switch, at the foot of the sidebar. */
+/** The console's language switch, next to the hub scope. */
 export default function LangSwitch() {
   const { lang, setLang, t } = useAdminT();
 
   return (
     <div className="flex items-center gap-2">
-      <span className="text-label text-app-meta">{t("common.language")}</span>
+      <span className="sr-only">{t("common.language")}</span>
       <div className="flex items-center gap-0.5" role="group" aria-label={t("common.language")}>
         {LANGS.map((item) => {
           const active = lang === item.code;
@@ -22,9 +22,9 @@ export default function LangSwitch() {
               onClick={() => setLang(item.code)}
               aria-pressed={active}
               className={[
-                "min-h-[32px] rounded-control px-2 text-label transition-colors",
+                "min-h-[40px] rounded-control px-2 text-label transition-colors",
                 active
-                  ? "bg-pill-grey font-medium text-pill-grey-ink"
+                  ? "font-semibold underline underline-offset-4"
                   : "text-app-meta hover:text-app-ink",
               ].join(" ")}
             >

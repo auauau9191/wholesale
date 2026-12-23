@@ -1,9 +1,9 @@
 export const inputClass =
-  "mt-1 min-h-[36px] w-full rounded-control border border-control bg-sheet px-2.5 text-body outline-none focus:border-app-ink";
+  "mt-1 min-h-[44px] w-full rounded-control border border-control bg-sheet px-2.5 text-body outline-none focus:border-app-ink";
 
 export function Field({ label, hint, children }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       <span className="text-label text-app-meta">{label}</span>
       {children}
       {hint ? <span className="mt-1 block text-label text-app-meta">{hint}</span> : null}
@@ -44,7 +44,7 @@ export function NumberField({ label, hint, value, onChange, step = 1, min = 0, m
 
 export function Toggle({ label, checked, onChange }) {
   return (
-    <label className="flex min-h-[36px] items-center gap-2.5 text-body">
+    <label className="flex min-h-[44px] items-center gap-2.5 text-body">
       <input
         type="checkbox"
         checked={Boolean(checked)}
@@ -73,7 +73,7 @@ export function Block({ title, note, children, action }) {
 }
 
 export const secondaryButton =
-  "min-h-[36px] rounded-control border border-control bg-sheet px-3 text-body transition-transform duration-150 hover:border-app-ink active:scale-[0.97] disabled:opacity-40";
+  "min-h-[44px] rounded-control border border-control bg-sheet px-3 text-body transition-transform duration-150 hover:border-app-ink active:scale-[0.97] disabled:opacity-40";
 
 export const primaryButton =
   "min-h-[44px] rounded-control bg-app-ink px-4 text-body font-medium text-sheet transition-transform duration-150 active:scale-[0.97] disabled:opacity-40";

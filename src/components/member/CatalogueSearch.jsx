@@ -8,7 +8,7 @@ export default function CatalogueSearch() {
   const [term, setTerm] = useState("");
   const active = term.trim().length >= 2;
 
-  const { data: results = [], isFetching } = useQuery({
+  const { data: results = [], isFetching, error } = useQuery({
     queryKey: ["catalogue-search", term.trim()],
     queryFn: () => searchProducts(term),
     enabled: active,
@@ -23,14 +23,15 @@ export default function CatalogueSearch() {
         onChange={(event) => setTerm(event.target.value)}
         placeholder="e.g. phone case, PC-CN014-0087"
         aria-label="Search the catalogue"
-        className="h-[44px] w-full rounded-control border border-control bg-sheet px-3 text-body text-app-ink outline-none placeholder:text-app-meta focus:border-app-ink"
+        className="h-[52px] w-full rounded-control border border-control bg-sheet px-3 text-body text-app-ink outline-none placeholder:text-app-meta focus:border-app-ink"
       />
 
       {active && isFetching ? (
         <p className="mt-2 text-label text-app-meta">Searching…</p>
       ) : null}
 
-      {active && !isFetching && results.length === 0 ? (
+      {active && error ? <p role="alert" className="mt-2">Search unavailable. Try a category below.</p> : null}
+      {active && !isFetching && !error && results.length === 0 ? (
         <p className="mt-2 text-body text-app-meta">
           Nothing matches “{term.trim()}”. Try a category below.
         </p>

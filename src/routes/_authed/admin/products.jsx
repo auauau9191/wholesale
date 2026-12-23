@@ -8,7 +8,7 @@ import { formatQty } from "@/lib/format";
 import { useAdminT } from "@/lib/adminI18n";
 
 export const Route = createFileRoute("/_authed/admin/products")({
-  head: () => ({ meta: [{ title: "Products · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Products · Lotwise" }] }),
   component: ProductsPage,
 });
 

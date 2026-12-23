@@ -64,8 +64,8 @@ export default function ProductComplianceBlock({ draft, set }) {
       {reports.length ? (
         <ul className="mt-2 space-y-2">
           {reports.map((report, index) => (
-            <li key={index} className="flex items-end gap-2">
-              <label className="min-w-0 flex-1">
+            <li key={index} className="flex flex-wrap items-end gap-2">
+              <label className="min-w-[110px] flex-1">
                 <span className="text-label text-app-meta">Report</span>
                 <input
                   value={report.name}

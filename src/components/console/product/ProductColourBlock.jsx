@@ -22,7 +22,7 @@ export default function ProductColourBlock({ draft, set }) {
       {colours.length ? (
         <ul className="space-y-2">
           {colours.map((colour, index) => (
-            <li key={index} className="flex items-center gap-2">
+            <li key={index} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex">
               <input
                 type="color"
                 value={colour.hex || "#000000"}
@@ -31,13 +31,15 @@ export default function ProductColourBlock({ draft, set }) {
                 className="h-9 w-10 shrink-0 rounded-control border border-control bg-sheet"
               />
               <input
+                aria-label={`Colour ${index + 1} name`}
                 value={colour.name}
                 onChange={(event) => setColour(index, { name: event.target.value })}
                 placeholder="Name"
                 className="min-h-[36px] min-w-0 flex-1 rounded-control border border-control bg-sheet px-2.5 text-body outline-none focus:border-app-ink"
               />
               <input
-                value={colour.hex}
+                aria-label={`Colour ${index + 1} hex code`}
+                value={colour.hex ?? ""}
                 onChange={(event) => setColour(index, { hex: event.target.value })}
                 className="tabular min-h-[36px] w-[100px] rounded-control border border-control bg-sheet px-2.5 text-body outline-none focus:border-app-ink"
               />

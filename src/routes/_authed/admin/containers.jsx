@@ -15,7 +15,7 @@ import { useAdminT } from "@/lib/adminI18n";
 const STEPS = ["booked", "at_sea", "arrived", "cleared", "unpacked"];
 
 export const Route = createFileRoute("/_authed/admin/containers")({
-  head: () => ({ meta: [{ title: "Containers · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Containers · Lotwise" }] }),
   component: ContainersPage,
 });
 

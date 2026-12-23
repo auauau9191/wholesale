@@ -5,37 +5,21 @@ Read this file before changing any screen. It applies to Claude Code, Codex, Cur
 
 ## Design: read DESIGN.md first
 
-**Lotwise storefront.** The current public direction is Round 4. It supersedes the Docket rules below for the storefront and account entry pages. See `docs/rebuild/concepts-r3/NOTES.md`, `MOTION.md` and the shots in that folder.
+**Lotwise Round 4 applies to all screens.** Use the original visual references in `docs/rebuild/concepts-r3/` and the working guide at `/design`. The directory name predates the fourth round.
 
-- **Public pages** use STIX Two Text, kraft, graphite, printed stripes and the Lotwise wordmark. See `src/storefront/`. Run `node scripts/qa/storefront.mjs <local-preview-url>` on a production build and compare the home and listing screenshots with the original design. The Docket reference remains at `/design`.
-- **Member app and team console** keep the framed-sheet tokens below until phase 5 of the rebuild moves them to Docket. Don't mix the two systems on one screen.
-- **Gate every UI change:** run `node scripts/qa/check.mjs --base <preview> --paths <paths>` and fix every FAIL, then look at the screenshots yourself.
-
-## Tokens (member app and console, until phase 5)
-
-App (framed sheet):
-
-| Token | Value | Use |
-| --- | --- | --- |
-| --ground | #eef0ea | the L-frame: sidebar + 48px top bar, no rule between them |
-| --surface | #ffffff | the sheet (inset 8px right/bottom, radius 16, 1px #e6e8e0) and cards |
-| --border / --rule / --control | #e3e6dd / #edefe9 / #c9cdc0 | card edges / row rules / control borders |
-| --text / --primary | #23290f | text, the one filled button |
-| --muted / --faint | #555b43 / #62674f | secondary text / meta (both ≥ 4.5:1) |
-| --accent | #55721a | the main data element and the selected state only (under 3% of pixels) |
-| --negative | #b42318 | only on what is late or failing |
-| pills | #e8efd8/#2c3a0b · #fbefdc/#6b3a06 · #edefe9/#3d4128 | positive · warning · neutral |
-
-Radii: app cards 8, controls 6, sheet 16; public site square. Spacing on a 4px base, one gutter per grid.
+- The storefront lives in `src/storefront/`. Compare the homepage and listing against the source screenshots. Run `node scripts/qa/storefront.mjs <local-preview-url>` on a production build.
+- Member and staff screens use `AppFrame`, `src/styles/workspace.css`, `src/index.css` and the matching Tailwind tokens. The offline field app bundles its own copies of the materials and shares `src/styles/type.css`.
+- Check changed screens with `node scripts/qa/check.mjs --base <preview> --paths <paths>`, fix failures and inspect the screenshots. See DESIGN.md for repeatable signed-in fixtures.
+- Use STIX Two Text, ink #15130f, kraft #c6a06d, paper #eef0f0, graphite #24282b and yellow #ffd400 on the printed stripe. Keep forms and data on quiet surfaces. Use square corners and the Lotwise wordmark.
 
 ## Never
 
 - Eyebrow labels, uppercase tracked labels, and numbering that isn't a real sequence.
-- In the member app and console (until phase 5): monospace text. On public pages Martian Mono is the brand face (DESIGN.md).
+- Decorative monospace text. Preserve fixed-width codes on the physical labels.
 - Gradients, glows, glass, shadows on resting elements (app: a border or a shadow, never both).
 - A dark sidebar on a light screen; icons in tinted squares; sparklines on KPIs; zebra tables; uppercase table headers.
 - Emoji, lorem ipsum, Acme/John Doe, vanity numbers, totals typed instead of summed from rows.
-- A black square with a letter as the logo. The public wordmark is the Docket logo (`src/components/docket/Logo.jsx`), and the app icon is the sample tag.
+- A black square with a letter as the logo. Use the printed sample tag for the app icon.
 
 ## Always
 
@@ -43,7 +27,7 @@ Radii: app cards 8, controls 6, sheet 16; public site square. Spacing on a 4px b
 - App screens answer one question first; the finding sits under the title beside its action.
 - Numbers right-aligned in tabular figures; money A$ with 2 decimals per unit, 0 for totals; a sign on every change.
 - Every list has empty, loading (flat grey bars at real size) and error states inside its block.
-- Phone: the sidebar folds to a 48px top bar; tables become two-line rows; touch targets 44px.
+- Phone: the sidebar folds to a menu; tables become two-line rows; touch targets 44px.
 - Business rules (credits, eligibility, prices, statuses) run in backend functions, never in the browser.
 - All data access goes through `src/services/`; pages never call the data layer directly. Access rules live in `base44/entities/*.jsonc` (`rls`) and are enforced by `src/lib/backend/`; regenerate `supabase/schema.sql` with `node scripts/gen-backend-schema.mjs` after changing an entity.
 
@@ -75,8 +59,8 @@ Radii: app cards 8, controls 6, sheet 16; public site square. Spacing on a 4px b
 
 ## Motion and footage
 
-- **Public pages:** the Docket grammar in DESIGN.md. The machine prints, our team marks, you tear; nothing else moves.
-- **Member app and console, until phase 5:** framer-motion. The whole layer is the following, and nothing else moves:
+- **Public pages:** use the scene and reduced-motion rules in `docs/rebuild/concepts-r3/MOTION.md`.
+- **Member app and console:** framer-motion. The whole layer is the following, and nothing else moves:
   - page change: fade plus 8px rise, 200 ms;
   - section reveal: rise 16–24px, stagger 80 ms, once;
   - the stage crossfade: 1.6 s;
@@ -99,7 +83,7 @@ Radii: app cards 8, controls 6, sheet 16; public site square. Spacing on a 4px b
 ## Signature elements
 
 - **The sample tag**: `PC-CN014-0087-S07` = category · supplier · product · unit. Printed "Sample – not for resale".
-- **The shelf strip**: every unit of a product as a mark: master (ink), free to send (olive outline), being packed (olive), with a member (grey), retired (dashed).
+- **The shelf strip**: every unit of a product as a mark: master (ink), free to send (outline), being packed (filled), with a member (grey), retired (dashed).
 - **The landed-cost sheet**: per-unit Australian cost summed from parts as shown (product, freight, duty, broker, GST).
 - **The route**: Factory floor, China → Verified on our own film → Containers to Australia → Two hubs: Brisbane and Sydney → Your door. On desktop it is a sticky footage frame beside the stops. On a phone, each stop carries its own clip.
 

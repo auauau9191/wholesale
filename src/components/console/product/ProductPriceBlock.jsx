@@ -46,6 +46,7 @@ export default function ProductPriceBlock({ draft, set, moq }) {
                     <input
                       type="number"
                       min={1}
+                      aria-label={`Tier ${index + 1} minimum quantity`}
                       value={tier.min_qty}
                       onChange={(event) => setTier(index, { min_qty: Number(event.target.value) || 0 })}
                       className={`tabular ${cell}`}
@@ -55,6 +56,7 @@ export default function ProductPriceBlock({ draft, set, moq }) {
                     <input
                       type="number"
                       min={0}
+                      aria-label={`Tier ${index + 1} maximum quantity`}
                       value={tier.max_qty ?? ""}
                       placeholder="open"
                       onChange={(event) => setTier(index, { max_qty: event.target.value === "" ? null : Number(event.target.value) })}
@@ -66,6 +68,7 @@ export default function ProductPriceBlock({ draft, set, moq }) {
                       type="number"
                       min={0}
                       step="0.01"
+                      aria-label={`Tier ${index + 1} FOB price in US dollars`}
                       value={tier.fob_usd}
                       onChange={(event) => setTier(index, { fob_usd: Number(event.target.value) || 0 })}
                       className={`tabular ${cell}`}

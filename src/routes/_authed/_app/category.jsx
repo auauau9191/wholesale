@@ -14,7 +14,7 @@ import {
 
 export const Route = createFileRoute("/_authed/_app/category")({
   validateSearch: (search) => ({ code: search.code ? String(search.code) : undefined }),
-  head: () => ({ meta: [{ title: "Category · Wholesale System" }] }),
+  head: () => ({ meta: [{ title: "Category · Lotwise" }] }),
   component: CategoryPage,
 });
 

@@ -1,9 +1,9 @@
 /**
  * The sample tag: the brand mark. A rounded tag with a punched hole and two
- * short lines, in olive. Never letters in a square.
+ * short lines, in ink. Never letters in a square.
  */
 export default function SampleTag({ className = "", tone = "ink" }) {
-  const stroke = tone === "ground" ? "#ecebe7" : tone === "ink" ? "#38450f" : "#23290f";
+  const stroke = tone === "ground" ? "#eef0f0" : "#15130f";
   return (
     <svg
       viewBox="0 0 40 26"
