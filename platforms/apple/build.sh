@@ -20,11 +20,12 @@ for size in 16 32 128 256 512; do
   done
 done
 echo '],"info":{"author":"xcode","version":1}}' >> "$icons/Contents.json"
+host="${LOTWISE_HOST:-wholesale.nurali-rustamov-projects.workers.dev}"
+[[ "$host" =~ ^[a-z0-9]+([.-][a-z0-9]+)+$ ]]
+printf %s "$host" > host.txt
 xcodegen generate
 for scheme in Member Desktop; do
   sdk=iphonesimulator
   if [[ "$scheme" = Desktop ]]; then sdk=macosx; fi
-  host="${LOTWISE_HOST:-wholesale.nurali-rustamov-projects.workers.dev}"
-  [[ "$host" =~ ^[a-z0-9]+([.-][a-z0-9]+)+$ ]]
   xcodebuild -quiet -project Lotwise.xcodeproj -scheme "$scheme" -sdk "$sdk" -configuration Release -derivedDataPath "build/$scheme" LOTWISE_HOST="$host" CODE_SIGNING_ALLOWED=NO build
 done

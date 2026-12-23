@@ -11,7 +11,9 @@ import LocalAuthentication
 @MainActor final class Session: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     let browser = WKWebView()
     // The build supplies the DNS name. Credentials, ports and redirects never come from a deep link.
-    let host = Bundle.main.infoDictionary?["LotwiseHost"] as? String ?? "wholesale.nurali-rustamov-projects.workers.dev"
+    let host = Bundle.main.url(forResource: "host", withExtension: "txt").flatMap {
+        try? String(contentsOf: $0, encoding: .utf8)
+    } ?? "invalid.invalid"
     @Published var locked = true
     @Published var failed = false
     private var auth: LAContext?
@@ -59,7 +61,7 @@ import LocalAuthentication
             return
         }
         auth = request
-        request.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock Lotwise") { success, _ in
+        request.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock Lotwise on this device") { success, _ in
             Task { @MainActor in
                 guard self.auth === request else { return }
                 self.auth = nil
