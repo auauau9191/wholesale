@@ -121,6 +121,11 @@ function documentHtml(isListing, settings, example) {
 <html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
+<style>
+  /* Register both documents before a blocking stylesheet or model can load. */
+  @view-transition { navigation: auto; }
+  @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+</style>
 <meta name="description" content="${isListing ? "Compare estimated landed costs for 300, 1,000 or 3,000 milk jugs in the Lotwise example listing." : "Try a sample in Australia and compare estimated landed costs before you order a wholesale run from China."}">
 <meta name="theme-color" content="#c6a06d">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">

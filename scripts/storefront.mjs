@@ -1,5 +1,5 @@
 // The Round 4 source contains the original artwork, styles and scene choreography.
-// Only ship its runtime assets. The screenshots, notes and standalone mock stay private.
+// Only ship its runtime assets. Keep full-page screenshots, notes and the standalone mock out of the build.
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -11,6 +11,11 @@ export function prepareStorefront() {
   cpSync(join(src, "tex"), join(dest, "tex"), { recursive: true });
   for (const file of ["seal.json", "scenes.js", "media/jug-still.jpg"]) {
     copy(join(src, file), file.split("/").pop());
+  }
+  // Original isolated renders for browsers where the WebGL model cannot run.
+  for (const qty of [300, 1000, 3000]) {
+    const plate = `plate-${qty}.jpg`;
+    copy(join(src, "shots", plate), plate);
   }
   copy("src/storefront/site.js", "site.js");
   const styles = [join(src, "site.css"), "src/storefront/production.css"];

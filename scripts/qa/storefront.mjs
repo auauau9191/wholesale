@@ -48,6 +48,12 @@ try {
         await tab.click();
         assert.equal(await tab.getAttribute("aria-pressed"), "true");
         assert.equal(await page.locator("[data-landed]").textContent(), price);
+        if (phone) {
+          const still = page.locator(".mobile-plate .plate__still");
+          await page.locator(`.mobile-plate img[src="/lotwise/plate-${qty}.jpg"]`).waitFor();
+          await still.evaluate((image) => image.decode());
+          assert.ok((await page.locator(".plate__cap").textContent()).includes(qty.toLocaleString("en-AU")));
+        }
         const amounts = await page.locator("[data-lines] tr td:last-child").allTextContents();
         assert.equal(amounts.pop(), price);
         const cents = (v) => Math.round(Number(v.replace("A$", "")) * 100);

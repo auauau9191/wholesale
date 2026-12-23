@@ -63,8 +63,9 @@ function setQty(qty) {
   // the thermal strip: the marker cools from the hot end as the run grows
   const hot = landed(300).landed, cool = landed(3000).landed;
   $$("[data-heat]").forEach((m) => m.style.setProperty("--x", (4 + 92 * (hot - L.landed) / (hot - cool)).toFixed(1) + "%"));
-  if (jug) jug.setRun(qty);
   currentQty = qty;
+  if (useStills) staticPlate();
+  else if (jug) jug.setRun(qty);
 }
 let currentQty = 300;
 $$(".tabs button").forEach((b) => b.addEventListener("click", () => setQty(Number(b.dataset.qty))));
@@ -77,8 +78,15 @@ const photos = layers.filter((l) => l.dataset.layer === "photos");
 let chapter = "photos", photoIx = 0, timer = 0;
 const cap = $("[data-cap]");
 let plateCaption = "Drag to turn it. The cartons behind it are the run you are pricing.";
+let useStills = false;
 function staticPlate() {
-  plateCaption = "Illustration of the sample and cartons for a 300-unit run.";
+  useStills = true;
+  plateCaption = `Illustration of the sample and cartons for a ${currentQty.toLocaleString("en-AU")}-unit run.`;
+  $$(".plate__still").forEach((image) => {
+    image.src = `/lotwise/plate-${currentQty}.jpg`;
+    image.alt = "Milk jug with cartons stacked for the selected quantity";
+    image.hidden = false;
+  });
   $$(".plate__cap").forEach((el) => { el.textContent = plateCaption; });
   if (cap && (chapter === "plate" || $(".listing"))) cap.textContent = plateCaption;
 }
@@ -124,7 +132,7 @@ function activePlate() {
 }
 function wakePlate() {
   const host = activePlate();
-  if (!host) return;
+  if (!host || useStills) return;
   if (jug) { jug.attach(host); jug.visible(true); return; }
   if (plateLoading) return;
   plateLoading = true;
@@ -155,7 +163,6 @@ function makePlate(T) {
   canvas.addEventListener("webglcontextlost", () => {
     jug?.visible(false);
     canvas.hidden = true;
-    $$(".plate__still").forEach((image) => { image.hidden = false; });
     staticPlate();
   });
   canvas.setAttribute("role", "img");
