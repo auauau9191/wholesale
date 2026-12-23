@@ -1,5 +1,4 @@
 import { landedLines } from "@/lib/landedSheet";
-import appCss from "@/index.css?url";
 import workspaceCss from "@/styles/workspace.css?url";
 import abn from "@/lib/abn.js?raw";
 import controls from "./guide.js?raw";
@@ -116,7 +115,23 @@ const documentHtml = `<!doctype html>
   <meta name="description" content="Lotwise materials, typography and interactive examples for the catalogue and accounts.">
   <title>Design guide · Lotwise</title>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="${appCss}">
+  <link rel="preload" as="image" href="/lotwise/tex/kraft.png" fetchpriority="high">
+  <style>
+    /* Only the base rules needed by this document. Shared components use workspace.css. */
+    * { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      font: 400 1rem/1.5 "STIX Two Text", Georgia, serif;
+      font-feature-settings: "cv05" 1;
+      -webkit-font-smoothing: antialiased;
+      background: #eef0f0;
+    }
+    h1, h2, h3, button, input, select { font: inherit; font-feature-settings: inherit; }
+    a { color: inherit; text-decoration: none; }
+    ul { list-style: none; }
+    button { cursor: pointer; }
+    ::selection { background: #ffd400; color: #15130f; }
+  </style>
   <link rel="stylesheet" href="${workspaceCss}">
 </head>
 <body>
