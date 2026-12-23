@@ -47,13 +47,11 @@ Brief: award-level, fast, accessible public site that converts visitors into mem
   - no console errors, and no hidden content, with motion on and off.
 - Same artifact URL, republished.
 
-## Next
-- **Phase 1, home:**
-  - rebuild `/` in Docket, with live settings and products;
-  - add the 3D sample;
-  - remove the Fontshare stylesheet and framer-motion from public pages;
-  - add view transitions.
-- Owner to run PageSpeed Insights on the live URL.
+## 23 Dec 2026 · Lotwise storefront
+
+- The homepage and example listing now serve the Round 4 design stored in `docs/rebuild/concepts-r3/`. Join and account forms use the same type and materials. The reference at `/design` belongs to the earlier Docket prototype.
+- Check `/` and `/listing` on the actual compiled Worker. Run `node scripts/qa/storefront.mjs http://127.0.0.1:4173` and the screenshot checks in `.github/workflows/quality.yml`.
+- The example jug is illustrative. Its tier calculations use the existing server sheet. The sample link opens membership without reserving stock. Plan prices come from the same settings as Join.
 
 ## Notes
 - Baselines were measured on a production build served locally with the real data. This sandbox can't reach `*.workers.dev`, PageSpeed or the security-header checkers.

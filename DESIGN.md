@@ -1,6 +1,6 @@
-# DESIGN.md: Docket, the Lotwise design system
+# Docket reference for /design
 
-Every screen on Lotwise follows this file. If a change can't be explained by a rule here, change the design, not the rule. To change a rule, record the reason in `decisions.md`.
+The live public design is Lotwise Round 4. Its source is in `src/storefront/` and its visual reference is in `docs/rebuild/concepts-r3/`. The rules below describe the earlier Docket prototype.
 
 To see it all working, open **`/design`** in the running app. The tokens and components live in `src/styles/docket.css` and `src/components/docket/`.
 

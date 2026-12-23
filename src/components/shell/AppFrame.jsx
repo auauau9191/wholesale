@@ -15,7 +15,7 @@ export default function AppFrame({ nav, brand, topBarRight, footer, bottomBar, c
       <div className="md:flex">
         <aside className="sticky top-0 hidden h-screen w-[244px] shrink-0 flex-col justify-between overflow-y-auto px-4 py-6 md:flex">
           <div>
-            <Link to="/" className="flex items-center gap-2.5 px-1">
+            <Link reloadDocument to="/" className="flex items-center gap-2.5 px-1">
               <SampleTag className="h-5 w-auto" />
               <span className="text-body font-medium">Wholesale System</span>
             </Link>
@@ -38,7 +38,7 @@ export default function AppFrame({ nav, brand, topBarRight, footer, bottomBar, c
                 <span className="block h-[1.5px] w-5 bg-app-ink" />
               </span>
             </button>
-            <Link to="/" className="flex items-center gap-2 md:hidden">
+            <Link reloadDocument to="/" className="flex items-center gap-2 md:hidden">
               <SampleTag className="h-4 w-auto" />
               <span className="text-body font-medium">Wholesale System</span>
             </Link>
@@ -59,7 +59,7 @@ export default function AppFrame({ nav, brand, topBarRight, footer, bottomBar, c
         <div className="fixed inset-0 z-50 overflow-y-auto bg-frame p-5 md:hidden">
           <div className="flex items-center justify-between">
             <Link
-              to="/"
+              reloadDocument to="/"
               className="flex items-center gap-2.5"
               onClick={() => setMenuOpen(false)}
             >

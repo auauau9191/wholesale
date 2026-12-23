@@ -38,7 +38,7 @@ const PRIMARY =
 export const Route = createFileRoute("/_site/join")({
   head: () => ({
     meta: [
-      { title: "Join · Wholesale System" },
+      { title: "Join · Lotwise" },
       {
         name: "description",
         content:

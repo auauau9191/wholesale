@@ -5,9 +5,9 @@ Read this file before changing any screen. It applies to Claude Code, Codex, Cur
 
 ## Design: read DESIGN.md first
 
-The design system is **Docket**. It's described in **`DESIGN.md`**, built in `src/styles/docket.css` and `src/components/docket/`, and shown working at `/design`.
+**Lotwise storefront.** The current public direction is Round 4. It supersedes the Docket rules below for the storefront and account entry pages. See `docs/rebuild/concepts-r3/NOTES.md`, `MOTION.md` and the shots in that folder.
 
-- **Public pages** (everything under `src/routes/_site*`, plus `/design`) follow DESIGN.md exactly: Martian Mono, carbon, paper, pen and red, and the print, mark and tear motion grammar.
+- **Public pages** use STIX Two Text, kraft, graphite, printed stripes and the Lotwise wordmark. See `src/storefront/`. Run `node scripts/qa/storefront.mjs <local-preview-url>` on a production build and compare the home and listing screenshots with the original design. The Docket reference remains at `/design`.
 - **Member app and team console** keep the framed-sheet tokens below until phase 5 of the rebuild moves them to Docket. Don't mix the two systems on one screen.
 - **Gate every UI change:** run `node scripts/qa/check.mjs --base <preview> --paths <paths>` and fix every FAIL, then look at the screenshots yourself.
 

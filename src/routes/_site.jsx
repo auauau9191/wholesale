@@ -7,7 +7,7 @@ export const Route = createFileRoute("/_site")({
 /** Public pages bring their own header and footer, so the landing can run full width. */
 function PublicLayout() {
   return (
-    <div className="min-h-screen bg-ground text-ink">
+    <div className="lotwise-entry lotwise-join min-h-screen">
       <Outlet />
     </div>
   );

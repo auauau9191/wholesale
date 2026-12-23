@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import PageTransition from "@/components/motion/PageTransition";
 import { AuthProvider } from "@/lib/AuthContext";
 import appCss from "@/index.css?url";
+import entryCss from "@/storefront/entry.css?url";
 
 export const Route = createRootRoute({
   // Per-page <title>/meta come from each route's head(); this is the shared base.
@@ -12,13 +13,13 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Wholesale System" },
+      { title: "Lotwise" },
       { name: "description", content: "Verified Chinese factories, with their samples on a shelf in Australia." },
       // Home Screen app: opens full screen, with the app's own name and colours.
-      { name: "theme-color", content: "#38450f" },
+      { name: "theme-color", content: "#c6a06d" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "Wholesale" },
+      { name: "apple-mobile-web-app-title", content: "Lotwise" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
     links: [
@@ -26,11 +27,8 @@ export const Route = createRootRoute({
       { rel: "icon", href: "/icons/icon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180" },
-      {
-        rel: "stylesheet",
-        href: "https://api.fontshare.com/v2/css?f[]=switzer@400,500&display=swap",
-      },
       { rel: "stylesheet", href: appCss },
+      { rel: "stylesheet", href: entryCss },
     ],
   }),
   errorComponent: DefaultCatchBoundary,

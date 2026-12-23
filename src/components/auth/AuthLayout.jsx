@@ -1,18 +1,18 @@
-// Full-screen card shared by the auth pages; it sets its own color tokens so it stays readable under any theme.
-export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
+// Keep the account forms in the Lotwise storefront without changing the auth flow.
+export function AuthLayout({ title, subtitle, footer, children }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8 text-foreground">
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary">
-            <Icon className="h-7 w-7 text-primary-foreground" aria-hidden="true" />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-2 text-muted-foreground">{subtitle}</p>}
-        </div>
-        <div className="rounded-2xl border border-border bg-card p-8 text-card-foreground shadow-sm">{children}</div>
-        {footer && <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>}
+    <main className="lotwise-entry lotwise-access">
+      <div className="access-form">
+        <a className="lotwise-word" href="/" aria-label="Lotwise, home">Lotwise</a>
+        <h1>{title}</h1>
+        {subtitle && <p className="mt-3">{subtitle}</p>}
+        <div className="access-sheet">{children}</div>
+        {footer && <p className="mt-6">{footer}</p>}
       </div>
-    </div>
+      <figure className="access-photo">
+        <img src="/media/images/hub-orange-racking.jpg" alt="" width="1600" height="2400" />
+        <figcaption>Illustrative photograph</figcaption>
+      </figure>
+    </main>
   );
 }

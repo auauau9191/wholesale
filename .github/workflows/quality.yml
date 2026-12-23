@@ -49,9 +49,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Docket pages (must pass)
         run: node scripts/qa/check.mjs --base http://127.0.0.1:4173 --paths /design --out qa-report/docket
-      - name: Pages not rebuilt yet (report only)
-        continue-on-error: true
-        run: node scripts/qa/check.mjs --base http://127.0.0.1:4173 --paths /,/join,/login --out qa-report/legacy
+      - name: Verify the Lotwise storefront and interactive listing
+        run: node scripts/qa/storefront.mjs http://127.0.0.1:4173
+      - name: Check storefront layouts, links and accessibility
+        run: node scripts/qa/check.mjs --base http://127.0.0.1:4173 --paths /,/listing,/join,/login --out qa-report/storefront
       - name: Lighthouse, mobile
         run: npx -y @lhci/cli@0.16.1 autorun --config=lighthouserc.json
       - name: Keep the reports

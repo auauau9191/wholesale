@@ -31,6 +31,9 @@ src/routeTree.gen.ts
 # Local link to a Base44 app, written by `base44 link`
 base44/.app.jsonc
 
+# Generated with Vite from the Lotwise artwork and installed packages
+/public/lotwise/
+
 # QA output
 qa-report/
 .lighthouseci/

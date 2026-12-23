@@ -1,0 +1,33 @@
+/* Additions to the Round 4 sheets. */
+.spec { grid-column: 1 / -1; margin-top: 40px; border-block: 1px solid currentColor; padding-block: 20px; }
+.spec__head { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.spec table { margin-block: 20px; }
+.spec td, .spec p { overflow-wrap: anywhere; }
+.spec button { min-height: 44px; }
+.spec [hidden], [data-plate] [hidden] { display: none; }
+.foot nav { flex-wrap: wrap; }
+.bar nav a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (min-width: 821px) and (max-width: 1150px) {
+  .bar { flex-wrap: wrap; padding-top: 12px; gap: 4px 16px; }
+  .bar nav { order: 3; width: 100%; justify-content: space-between; gap: 8px; }
+  .bar nav + .btn { margin-left: auto; }
+}
+@media (max-width: 820px) {
+  .bar nav { gap: 6px 16px; flex-wrap: wrap; }
+  .bar nav a { min-height: 44px; }
+}
+@media (max-width: 390px) {
+  .cells .btn { padding-inline: 12px; }
+}
+/* Four groups need either four columns or a two-by-two layout.
+   A forced fourth column would extend beyond the tablet viewport. */
+@media (min-width: 601px) and (max-width: 1100px) {
+  .proof__names { columns: 2; }
+  .proof__names li.kind { break-before: auto; margin-top: 24px; }
+  .proof__names li.kind:first-child { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .js [data-lift]:not(.hero__body) > *, .js .proof__names li { opacity: 1; transform: none; }
+  ::view-transition-group(*) { animation: none; }
+}
