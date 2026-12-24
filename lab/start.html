@@ -1,0 +1,76 @@
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Lotwise Test</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><script defer src="/install.js"></script>
+<style>
+@font-face{font-family:Switzer;src:url(/fonts/switzer-latin-400-normal.woff2)}
+@font-face{font-family:STIX;src:url(/lab-heading.woff)}
+*{box-sizing:border-box}body{margin:0;color:#15130f;background:#eef0f0;font:17px/1.45 Switzer,Arial,sans-serif}
+header{background:#c6a06d;border-bottom:6px solid #ffd400}header>div,main{max-width:960px;margin:auto;padding:18px 5%}
+header>div{display:flex;align-items:center;justify-content:space-between;gap:14px}strong,h1,h2{font:normal 32px/1.08 STIX,Georgia,serif}
+h1{font-size:clamp(36px,5vw,52px);margin:26px 0 10px}h2{font-size:26px;margin:24px 0 10px}
+p{margin:8px 0 20px}label{display:block}input,button,a{font:inherit;padding:12px 15px;min-height:48px;border:1px solid #15130f;border-radius:0}
+button,a{cursor:pointer;color:#15130f;background:transparent;text-decoration:none}
+button:hover,a:hover{background:#ffd400}input{display:block;width:100%;max-width:440px;margin:8px 0 16px}
+#enter{background:#15130f;color:white;min-width:180px}
+#status{color:#943312}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px}
+a{background:white}a b{display:flex;justify-content:space-between;align-items:center;font-weight:500;font-size:19px}
+a b:after{content:'→'}small{display:block;font-size:15px;color:#414748}
+details{border-top:1px solid #15130f;margin-top:24px}summary{cursor:pointer;padding:14px 0}li{margin-bottom:7px}
+[hidden]{display:none!important}footer{margin:24px 0;font-size:15px}main{padding-bottom:40px}
+</style></head>
+<body><header><div><strong>Lotwise Test</strong><button hidden id="exit">Sign out</button></div></header>
+<main><div id="login" hidden><h1>Private rehearsal</h1>
+<p>Use your individual test pass. No payments or emails are sent.</p>
+<form><label>Test pass<input type="password" autocomplete="current-password" required maxlength="48" name="pass" autocapitalize="none" spellcheck="false"></label><button id="enter">Sign in</button></form></div>
+<p id="status" role="status">Checking this device…</p>
+<section hidden id="desk"><h1>Choose a workspace</h1><p id="welcome"></p>
+<nav>
+<a data-mode="buyer" href="/browse"><b>Member catalogue</b><small>Browse products and request samples.</small></a>
+<a data-mode="buyer" href="/orders"><b>Orders and tracking</b><small>View shipments and follow pilot orders.</small></a>
+<a data-mode="buyer" href="/scan"><b>Scan a sample</b><small>Use a photo or enter your test reference.</small></a>
+<a data-mode="buyer" href="/updates"><b>Updates</b><small>Review sample and order activity.</small></a>
+<a data-mode="review" href="/admin"><b>Administrator</b><small>Manage the test shop, members and stock.</small></a>
+<a data-mode="review" href="/publication"><b>Publication desk</b><small>Propose products and review another person’s list.</small></a>
+<a data-mode="buyer" href="/member-preview"><b>Member preview</b><small>Inspect the reviewed publication and orders.</small></a>
+<a data-mode="buyer" href="/support"><b>Support</b><small>Open a test request. Reply from Admin.</small></a>
+</nav>
+<h2>Factory, warehouse and orders</h2>
+<nav>
+<a data-mode="ops" href="/field/"><b>Operations</b><small>Record a visit, receive stock, print labels or ship an order.</small></a>
+<a data-mode="buyer" href="/field/"><b>Buyer</b><small>Explore the launch catalogue or accept a test quote.</small></a>
+<a data-mode="review" href="/field/"><b>Reviewer</b><small>Review someone else’s visit, check freight or inspect an order.</small></a>
+<a data-mode="finance" href="/field/"><b>Finance</b><small>Match simulated receipts, payouts and invoices.</small></a>
+</nav>
+<details open><summary>Run the order pilot</summary>
+<p>Choose a role above and open Order pilot. Use Test menu to change roles. Refresh after the other tester acts.</p>
+<ol><li>Buyer accepts <b id="cn"></b>. Finance matches the buyer deposit, then the supplier deposit.</li>
+<li>Operations records manufacturing. Reviewer records a pass, or a failure followed by correction and a fresh report.</li>
+<li>Finance matches the balance and supplier payment. Operations records shipping, clearance and delivery. Finance checks the invoice.</li>
+<li>Check Orders and tracking. Try AU for local stock, QC for cancellation or RATE for a freight exception. Use Warehouse under Operations to confirm and dispatch local stock.</li></ol>
+</details>
+<details><summary>Rehearse an offline visit</summary><p>Choose Operations. Wait for Offline ready. Use fictional data, a made-up registration number and a small registration file. Start a visit, disable connectivity, edit and reopen. Reconnect and sync. Keep originals. The 64 MiB allowance covers both rehearsal sites.</p>
+<p>For a shared draft use the other operator’s code. For approval leave the partner blank. Only someone who did not contribute can review. Download each file before accepting. Accepted visits generate mock warehouse specifications.</p></details>
+<footer>Use fictional data only. No live money, emails or publication. Sessions last 12 hours. Keep offline drafts on a locked device.</footer>
+</section></main>
+<script>
+const el=id=>document.getElementById(id)
+const state=el('status'),key='lotwise-test-user'
+async function load(path,body){
+ state.textContent='Connecting…'
+ try{
+ const r=await fetch('/lab/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+ if(!r.ok&&r.status!==401)throw Error()
+ const who=(await r.json()).person
+ if(!who){
+ localStorage.removeItem(key);el('login').hidden=false;el('desk').hidden=true;el('exit').hidden=true
+ state.textContent=path==='login'?'Check your test pass and try again.':'';return
+ }
+ localStorage.setItem(key,who);el('login').hidden=true;el('desk').hidden=false;el('exit').hidden=false;state.textContent=''
+ el('welcome').textContent=who+' · Test data only. Your sample code is SAMPLE-'+who+'.'
+ el('cn').textContent='CN-'+who
+ }catch{state.textContent='Could not connect. Reconnect and reload.';el('login').hidden=false}
+}
+document.querySelector('form').onsubmit=async e=>{e.preventDefault();el('enter').disabled=true;await load('login',{pass:e.target.pass.value.trim()});e.target.reset();el('enter').disabled=false}
+for(const a of document.links)a.onclick=()=>sessionStorage.setItem('lab-mode',a.dataset.mode)
+el('exit').onclick=async()=>{await load('logout',{});if(!localStorage.getItem(key)){sessionStorage.removeItem('lab-mode');for(const k of Object.keys(localStorage))if(k.startsWith('lab-identity-'))localStorage.removeItem(k)}}
+window.onpageshow=()=>load('who')
+</script></body></html>
