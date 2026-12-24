@@ -11,7 +11,7 @@ function change(file, edits) {
  }
  writeFileSync(path,text);
 }
-change('android/app/build.gradle',[['applicationId \"au.lotwise.member\"','applicationId \"au.lotwise.lab\"']]);
+change('android/app/build.gradle',[["applicationId 'au.lotwise.member'","applicationId 'au.lotwise.lab'"]]);
 change('android/app/src/main/AndroidManifest.xml',[['label="Lotwise"','label="Lotwise Test"'],['name=".MainActivity"','name="au.lotwise.member.MainActivity"'],['android:autoVerify="true"','android:autoVerify="false"']]);
 change('apple/project.yml',[['au.lotwise.member','au.lotwise.lab'],['DisplayName: Lotwise','DisplayName: Lotwise Test']]);
 change('windows/AppxManifest.xml',[['Lotwise.Member.Preview','Lotwise.Lab.Preview'],['DisplayName="Lotwise"','DisplayName="Lotwise Test"'],['>Lotwise<','>Lotwise Test<']]);
